@@ -4,55 +4,48 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.room.util.copy
 import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Dao.HomeDao
 import com.example.zamerpro.Dao.RoomDao
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.Room
+import com.example.zamerpro.Dao.HouseRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class HouseUiState(
+    val listRoom: List<Room> = emptyList(),
+) {
+    fun wallArea() = listRoom.sumOf { it.wallArea }
+    fun lengthReveals() = listRoom.sumOf { it.windowMetre }
+}
+
 class HouseViewModel(
-    private val houseDao: HomeDao,
-    private val roomDao: RoomDao,
-    private val currentHouseId: String
-) : ViewModel() {
+    private val currentHouseId: String,
+    private val houseRepository: HouseRepository,
 
-    val currentHouse: StateFlow<House?>
-    val roomsInHouse: StateFlow<List<Room>>
-
-    private val houseAndRooms = houseDao.getHouseWithRooms(currentHouseId)
-
-    init {
-        // 2. ПРЕОБРАЗУЕМ ПОТОКИ ИЗ DAO В STATEFLOW
-        currentHouse = houseAndRooms
-            .combine(houseDao.getHouseByIdFlow(currentHouseId)) { houseWithRooms, house ->
-                houseWithRooms?.house ?: house
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = null
-            )
-
-        roomsInHouse = houseAndRooms
-            .combine(roomDao.getRoomsForHouseFlow(currentHouseId)) { houseWithRooms, rooms ->
-                houseWithRooms?.rooms ?: rooms
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = emptyList()
-            )
-    }
+    ) : ViewModel() {
+    private val _houseUiState = MutableStateFlow(HouseUiState())
+    val houseUiState: StateFlow<HouseUiState> = combine(
+        _houseUiState,
+        houseRepository.getRoomsForHouse(currentHouseId)
+    ) { state, bd ->
+        state.copy(listRoom = bd)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HouseUiState()
+    )
 
     fun addRoom(newRoomData: Room) {
         viewModelScope.launch {
             val roomWithHouseId = newRoomData.copy(houseId = currentHouseId)
-            roomDao.insertRoom(roomWithHouseId)
+            houseRepository.(roomWithHouseId)
             // Обновление дома произойдет автоматически, так как roomsInHouse изменится
             recalculateTotalsAndUpdateHouse()
         }
@@ -82,7 +75,7 @@ class HouseViewModel(
             val newTotalWindowMetre = rooms.sumOf { it.windowMetre }.toInt()
 
             // 4. ПРОВЕРЯЕМ, НУЖНО ЛИ ОБНОВЛЕНИЕ, ИСПОЛЬЗУЯ ПОЛЯ HOUSE
-            if (house.totalWallArea!= newTotalWallArea || house.totalWindowMetre != newTotalWindowMetre) {
+            if (house.totalWallArea != newTotalWallArea || house.totalWindowMetre != newTotalWindowMetre) {
                 val updatedHouse = house.copy(
                     totalWallArea = newTotalWallArea,
                     totalWindowMetre = newTotalWindowMetre,
@@ -101,7 +94,7 @@ class HouseViewModel(
             if (modelClass.isAssignableFrom(HouseViewModel::class.java)) {
                 val db = AppDatabase.getDatabase(application)
                 @Suppress("UNCHECKED_CAST")
-                return HouseViewModel(db.houseDao(), db.roomDao(), houseId) as T
+                return HouseViewModel(houseId, db.houseDao() as HouseRepository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }

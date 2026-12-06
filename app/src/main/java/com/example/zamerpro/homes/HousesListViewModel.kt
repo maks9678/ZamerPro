@@ -1,90 +1,135 @@
 package com.example.zamerpro.homes
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Dao.HouseRepository
 import com.example.zamerpro.Dao.HouseRepositoryImpl
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Result
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class HousesListViewModel(application: Application) : AndroidViewModel(application) {
-    private val database = AppDatabase.getDatabase(application)
-    private val houseRepository: HouseRepository =
-        HouseRepositoryImpl(database.houseDao(), database.roomDao())
-    private val _showDialog = MutableStateFlow(false)
-    val showDialog: StateFlow<Boolean> = _showDialog.asStateFlow()
+data class HousesUiState(
+    val listHouse: List<House> = emptyList(),
+    val searchQuery: String = "",
+    val isDialogNewHouseVisible: Boolean = false,
+    val newHouseName: String = "",
+    val isLoading: Boolean = false,
+
+    )
+
+sealed interface HousesEvent {
+    data class NavigateToHouse(val houseId: String) : HousesEvent
+    data class ShowError(val message: String) : HousesEvent
+}
+
+class HousesListViewModel(
+    private val houseRepository: HouseRepository
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(HousesUiState())
+    val uiState: StateFlow<HousesUiState> = combine(
+        _uiState,
+        houseRepository.getAllHouses(),
+    ) { state, bdHouseList ->
+        val filterList = bdHouseList.filter { house ->
+            house.name.contains(state.searchQuery, ignoreCase = true)
+        }
+        state.copy(listHouse = filterList)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HousesUiState()
+    )
+
+    private val _events = Channel<HousesEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
 
     fun onShowDialogChange(show: Boolean) {
-        _showDialog.value = show
+        _uiState.update {
+            if (show) {
+                it.copy(isDialogNewHouseVisible = show, newHouseName = "")
+            } else {
+                it.copy(isDialogNewHouseVisible = show, newHouseName = "")
+            }
+        }
     }
 
-
-    // Теперь ViewModel работает через Repository, а не напрямую с DAO
-    val houses: StateFlow<List<House>> = houseRepository.getAllHouses()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L), // Рекомендуется добавлять 'L' для Long
-            initialValue = emptyList()
-        )
 
     fun createNewHouse(
-        houseName: String,
-        onSuccess: (String) -> Unit,
-        onError: (Throwable) -> Unit = {}
     ) {
+        val nameNewHouse = _uiState.value.newHouseName.trim()
+        if (nameNewHouse.isBlank()) {
+            return
+        }
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            when (val result = houseRepository.safeCreateHouse(houseName)) {
+            when (val result = houseRepository.safeCreateHouse(name = nameNewHouse)) {
                 is Result.Success -> {
-                    onSuccess(result.data)
-                    onShowDialogChange(false)
+                    _uiState.update {
+                        it.copy(isLoading = false,isDialogNewHouseVisible = false, searchQuery = "")
+                    }
+                    _events.send(HousesEvent.NavigateToHouse(result.data))
                 }
 
-                is Result.Error -> onError(result.throwable)
-                Result.Loading -> Unit
+                is Result.Error -> {
+                    _uiState.update {
+                        it.copy(isLoading = false,)
+                    }
+                    _events.send(
+                        HousesEvent.ShowError(
+                            result.throwable.message ?: "Не удалось создать дом"
+                        )
+                    )
+                }
+
+                is Result.Loading -> Unit
             }
         }
     }
 
-    fun deleteHouse(house: House, onError: (Throwable) -> Unit = {}) {
+    fun deleteHouse(house: House) {
         viewModelScope.launch {
             when (val result = houseRepository.safeDeleteHouse(house)) {
-                is com.example.zamerpro.Result.Success -> Unit
-                is com.example.zamerpro.Result.Error -> onError(result.throwable)
-                com.example.zamerpro.Result.Loading -> Unit
+                is Result.Success -> Unit
+                is Result.Error -> _events.send(
+                    HousesEvent.ShowError(
+                        result.throwable.message ?: "Ошибка при удалении"
+                    )
+                )
+
+                is Result.Loading -> Unit
             }
         }
     }
 
-    // Если вы добавили поиск в ViewModel, используя searchHousesByName из DAO:
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    fun onNewHouseNameChange(name: String) {
+        _uiState.update { it.copy(newHouseName = name) }
+    }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val searchedHouses: StateFlow<List<House>> = _searchQuery
-        .flatMapLatest { query ->
-            if (query.isBlank()) {
-                houseRepository.getAllHouses() // Показываем все, если запрос пуст
-            } else {
-                houseRepository.searchHousesByName(query)
-            }
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+}
+
+class AppViewModelProvider(private val application: Application) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(HousesListViewModel::class.java)) {
+            val database = AppDatabase.getDatabase(application)
+            val repository = HouseRepositoryImpl(
+                database.houseDao(), database.roomDao()
+            )
+            @Suppress("UNCHECKED_CAST") return HousesListViewModel(houseRepository = repository) as T
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = emptyList()
-        )
-
-    fun setSearchQuery(query: String) {
-        _searchQuery.value = query
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

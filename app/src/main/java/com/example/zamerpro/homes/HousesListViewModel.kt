@@ -55,15 +55,19 @@ class HousesListViewModel(
     val events = _events.receiveAsFlow()
 
     fun onShowDialogChange(show: Boolean) {
-        if (!show) {
-            _uiState.update { it.copy(isDialogNewHouseVisible = show, newHouseName = "") }
-        } else _uiState.update { it.copy(isDialogNewHouseVisible = show) }
+        _uiState.update {
+            if (show) {
+                it.copy(isDialogNewHouseVisible = show, newHouseName = "")
+            } else {
+                it.copy(isDialogNewHouseVisible = show, newHouseName = "")
+            }
+        }
     }
 
 
     fun createNewHouse(
     ) {
-        val nameNewHouse = uiState.value.newHouseName.trim()
+        val nameNewHouse = _uiState.value.newHouseName.trim()
         if (nameNewHouse.isBlank()) {
             return
         }
@@ -72,13 +76,14 @@ class HousesListViewModel(
             when (val result = houseRepository.safeCreateHouse(name = nameNewHouse)) {
                 is Result.Success -> {
                     _uiState.update {
-                        it.copy(isLoading = false)
+                        it.copy(isLoading = false,isDialogNewHouseVisible = false, searchQuery = "")
                     }
                     _events.send(HousesEvent.NavigateToHouse(result.data))
                 }
+
                 is Result.Error -> {
                     _uiState.update {
-                        it.copy(isLoading = false)
+                        it.copy(isLoading = false,)
                     }
                     _events.send(
                         HousesEvent.ShowError(
@@ -86,34 +91,44 @@ class HousesListViewModel(
                         )
                     )
                 }
+
                 is Result.Loading -> Unit
             }
         }
     }
-}bvchn
 
-fun deleteHouse(house:House) {
-    viewModelScope.launch {
-        when (val result = houseRepository.safeDeleteHouse(house)) {
-            is Result.Success -> Unit
-            is Result.Error -> _event.send(HousesEvent.ShowError(result.throwable.message?:"Ошибка при удалении"))
-            is Result.Loading -> Unit
+    fun deleteHouse(house: House) {
+        viewModelScope.launch {
+            when (val result = houseRepository.safeDeleteHouse(house)) {
+                is Result.Success -> Unit
+                is Result.Error -> _events.send(
+                    HousesEvent.ShowError(
+                        result.throwable.message ?: "Ошибка при удалении"
+                    )
+                )
+
+                is Result.Loading -> Unit
+            }
         }
+    }
+
+    fun onNewHouseNameChange(name: String) {
+        _uiState.update { it.copy(newHouseName = name) }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
     }
 }
 
-
-class AppViewModelProvider(private val application: Application) :
-    ViewModelProvider.Factory {
+class AppViewModelProvider(private val application: Application) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(HousesListViewModel::class.java)) {
             val database = AppDatabase.getDatabase(application)
             val repository = HouseRepositoryImpl(
-                database.houseDao(),
-                database.roomDao()
+                database.houseDao(), database.roomDao()
             )
-            @Suppress("UNCHECKED_CAST")
-            return HousesListViewModel(houseRepository = repository) as T
+            @Suppress("UNCHECKED_CAST") return HousesListViewModel(houseRepository = repository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

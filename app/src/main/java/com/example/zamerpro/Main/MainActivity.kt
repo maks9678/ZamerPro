@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -40,8 +41,10 @@ class MainActivity : ComponentActivity() {
                         // 1. Экран со списком ВСЕХ домов (без нижней панели)
                         composable(route = "houses_list") {
                             HousesListScreen(
-                                navController = rootNavController,
-                                // modifier теперь не нужен, так как нет Scaffold'а-обертки
+                                modifier = Modifier,
+                                onNavigateToHouse = {houseId->
+                                    rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId")
+                                }
                             )
                         }
 

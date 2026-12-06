@@ -1,7 +1,7 @@
 package com.example.zamerpro.homes
 
 import android.app.Application
-import androidx.compose.animation.core.keyframesWithSpline
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import com.example.zamerpro.Class.House
-import com.example.zamerpro.home.HOUSE_SCREEN_ROUTE
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonDefaults
@@ -52,18 +48,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import com.example.zamerpro.Dao.AppDatabase
-import com.example.zamerpro.Dao.HouseRepository
-import com.example.zamerpro.Dao.HouseRepositoryImpl
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 
 const val HOUSES_LIST_SCREEN_ROUTE = "housesListScreen"
@@ -151,53 +146,48 @@ fun HousesListScreenWithDialogPreview() {
 @Composable
 fun HousesListScreen(
     modifier: Modifier = Modifier,
-    navController: NavController,
-) {
+    onNavigateToHouse: (String) -> Unit,
+
+    ) {
     val application = LocalContext.current.applicationContext as Application
     val viewModel: HousesListViewModel = viewModel(factory = AppViewModelProvider(application))
-    val houses by viewModel.houses.collectAsState()
-    val showDialog by viewModel.showDialog.collectAsState()
-    var newHouseName by remember { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
 
-    // Закрываем диалог при возврате на этот экран
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (showDialog) {
-            viewModel.onShowDialogChange(false)
+    LaunchedEffect(viewModel.events, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.events.collect { event ->
+                when (event) {
+                    is HousesEvent.NavigateToHouse -> onNavigateToHouse(event.houseId)
+                    is HousesEvent.ShowError -> Toast.makeText(
+                        context,
+                        event.message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
     }
-
     HousesListScreenInternal(
-        houses = houses,
         modifier = modifier,
-        showDialog = showDialog,
-        newHouseName = newHouseName,
-        onNewHouseNameChange = { newHouseName = it },
-        onShowDialogChange = { viewModel.onShowDialogChange(it) },
-        onConfirmNewHouse = {
-            if (newHouseName.isNotBlank()) {
-                viewModel.createNewHouse(
-                    newHouseName,
-                    { houseId ->
-                        navController.navigate("$HOUSE_SCREEN_ROUTE/$houseId")
-                    },
-                    {}
-                )
-                newHouseName = ""
-            }
-        },
-        onDeleteHouse = { house -> viewModel.deleteHouse(house) },
-        onHouseClick = { house ->
-            navController.navigate("$HOUSE_SCREEN_ROUTE/${house.id}")
-        },
-        onNewHouseCreate = { viewModel.onShowDialogChange(true) }
+        houses = uiState.listHouse,
+        showDialog = uiState.isDialogNewHouseVisible,
+        newHouseName = uiState.newHouseName,
+        onNewHouseNameChange = viewModel::onNewHouseNameChange,
+        onShowDialogChange = viewModel::onShowDialogChange,
+        onConfirmNewHouse = viewModel::createNewHouse,
+        onDeleteHouse = viewModel::deleteHouse,
+        onHouseClick = { house -> onNavigateToHouse(house.id) },
+        onNewHouseCreate = { viewModel.onShowDialogChange(true) },
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HousesListScreenInternal(
-    houses: List<House>,
     modifier: Modifier,
+    houses: List<House>,
     showDialog: Boolean,
     newHouseName: String,
     onNewHouseNameChange: (String) -> Unit,
@@ -221,9 +211,9 @@ fun HousesListScreenInternal(
             )
         },
     ) { paddingValues ->
-        Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             Column(
-                modifier = modifier
+                modifier = Modifier
                     .padding(paddingValues)
                     .fillMaxSize(),
                 verticalArrangement = Arrangement.Top,

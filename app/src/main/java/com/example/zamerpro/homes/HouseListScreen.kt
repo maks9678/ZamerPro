@@ -61,6 +61,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.zamerpro.Dao.AppDatabase
+import com.example.zamerpro.Dao.HouseRepository
+import com.example.zamerpro.Dao.HouseRepositoryImpl
 import kotlinx.coroutines.launch
 
 const val HOUSES_LIST_SCREEN_ROUTE = "housesListScreen"
@@ -432,17 +435,5 @@ fun HouseListItem(
                 }
             }
         }
-    }
-}
-
-// Эта фабрика подходит для ViewModel, которые наследуются от AndroidViewModel
-class AppViewModelProvider(private val application: Application) :
-    ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(HousesListViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return HousesListViewModel(application) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

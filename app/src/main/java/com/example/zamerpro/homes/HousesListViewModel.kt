@@ -2,6 +2,8 @@ package com.example.zamerpro.homes
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Dao.HouseRepository
@@ -17,10 +19,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class HousesListViewModel(application: Application) : AndroidViewModel(application) {
-    private val database = AppDatabase.getDatabase(application)
-    private val houseRepository: HouseRepository =
-        HouseRepositoryImpl(database.houseDao(), database.roomDao())
+class HousesListViewModel(
+    private val houseRepository:HouseRepository
+): ViewModel() {
+
     private val _showDialog = MutableStateFlow(false)
     val showDialog: StateFlow<Boolean> = _showDialog.asStateFlow()
 
@@ -86,5 +88,20 @@ class HousesListViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
+    }
+}
+class AppViewModelProvider(private val application:Application) :
+    ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(HousesListViewModel::class.java)) {
+            val database = AppDatabase.getDatabase(application)
+            val repository = HouseRepositoryImpl(
+                database.houseDao(),
+                database.roomDao()
+            )
+            @Suppress("UNCHECKED_CAST")
+            return HousesListViewModel(houseRepository = repository) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

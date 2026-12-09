@@ -1,16 +1,10 @@
 package com.example.zamerpro.home
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.room.util.copy
-import com.example.zamerpro.Dao.AppDatabase
-import com.example.zamerpro.Dao.HomeDao
-import com.example.zamerpro.Dao.RoomDao
-import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Dao.HouseRepository
+import com.example.zamerpro.homes.HousesEvent
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,8 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+import com.example.zamerpro.Result
 
 data class HouseUiState(
     val listRoom: List<Room> = emptyList(),
@@ -31,7 +26,8 @@ data class HouseUiState(
 
 sealed interface HouseEvent {
     data class NavigateToNewRoom(val houseId: String) : HouseEvent
-    class NavigateToRoom(val roomId: String) : HouseEvent
+    class NavigateToRoom(val roomId: Int) : HouseEvent
+    data class ShowError(val message: String) : HouseEvent
 }
 
 class HouseViewModel(
@@ -54,22 +50,32 @@ class HouseViewModel(
     val eventsHouse = _eventsHouse.receiveAsFlow()
 
     fun addNewRoom(houseId: String) {
-        _houseUiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             _eventsHouse.send(HouseEvent.NavigateToNewRoom(houseId))
         }
     }
 
-    fun editRoom(roomId: String) {
-        _houseUiState.update { it.copy(isLoading = true) }
+    fun editRoom(roomId: Int) {
         viewModelScope.launch {
             _eventsHouse.send(HouseEvent.NavigateToRoom(roomId))
         }
     }
 
-    fun deleteRoom(roomId: String) {
+    fun deleteRoom(roomId: Int) {
         viewModelScope.launch {
-
+            when (val result = houseRepository.safeDeleteRoom(roomId)) {
+                is Result.Success -> {
+                    Unit
+                }
+                is Result.Error -> {
+                    _eventsHouse.send(
+                        HouseEvent.ShowError(
+                            result.throwable.message ?: "Не удалось удалисть комнату"
+                        )
+                    )
+                }
+                is Result.Loading -> Unit
+            }
         }
     }
 }

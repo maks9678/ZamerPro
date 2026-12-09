@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
@@ -85,10 +87,9 @@ fun HouseScreen(
     val viewModel: HouseViewModel = viewModel(
         factory = AppViewModelProvider(application)
     )
-
-    val currentHouse by viewModel.currentHouse.collectAsState()
-    val roomsInHouse by viewModel.roomsInHouse.collectAsState()
-
+    val uiHouseState = viewModel.houseUiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
 
     val newRoomResult = navController.currentBackStackEntry
         ?.savedStateHandle

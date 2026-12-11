@@ -56,11 +56,7 @@ class HousesListViewModel(
 
     fun onShowDialogChange(show: Boolean) {
         _uiState.update {
-            if (show) {
                 it.copy(isDialogNewHouseVisible = show, newHouseName = "")
-            } else {
-                it.copy(isDialogNewHouseVisible = show, newHouseName = "")
-            }
         }
     }
 

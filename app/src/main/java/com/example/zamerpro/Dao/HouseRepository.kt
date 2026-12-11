@@ -34,11 +34,15 @@ interface HouseRepository {
      */
     suspend fun deleteHouse(house: House)
 
+    suspend fun deleteRoom(idRoom: Int)
+
     // --- Безопасные операции с Result для ViewModel/UI ---
 
     suspend fun safeCreateHouse(name: String): Result<String>
 
     suspend fun safeDeleteHouse(house: House): Result<Unit>
+
+    suspend fun safeDeleteRoom(idRoom:Int):Result<Unit>
 
     /**
      * Наблюдение за конкретным домом по ID.
@@ -80,11 +84,18 @@ class HouseRepositoryImpl(
         homeDao.deleteHouse(house)
     }
 
+    override suspend fun deleteRoom(idRoom: Int) {
+        roomDao.deleteRoom(idRoom)
+    }
+
     override suspend fun safeCreateHouse(name: String): Result<String> =
         safeCall { createHouse(name) }
 
     override suspend fun safeDeleteHouse(house: House): Result<Unit> =
         safeCall { deleteHouse(house) }
+
+    override suspend fun safeDeleteRoom(idRoom: Int): Result<Unit> =
+        safeCall { deleteRoom(idRoom) }
 
     override fun getHouseById(houseId: String): Flow<House?> =
         homeDao.getHouseByIdFlow(houseId)

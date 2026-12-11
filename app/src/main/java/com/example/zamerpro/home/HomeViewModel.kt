@@ -4,91 +4,84 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.zamerpro.Dao.AppDatabase
-import com.example.zamerpro.Dao.HomeDao
-import com.example.zamerpro.Dao.RoomDao
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.Room
+import com.example.zamerpro.Dao.AppDatabase
+import com.example.zamerpro.Dao.HouseRepository
+import com.example.zamerpro.Dao.HouseRepositoryImpl
+import com.example.zamerpro.homes.HousesEvent
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+import com.example.zamerpro.Result
+
+data class HouseUiState(
+    val listRoom: List<Room> = emptyList(),
+    val house: House? = null,
+    val isLoading: Boolean = false,
+) {
+    fun wallArea() = listRoom.sumOf { it.wallArea }
+    fun lengthReveals() = listRoom.sumOf { it.windowMetre }
+}
+
+sealed interface HouseEvent {
+    data class NavigateToNewRoom(val houseId: String) : HouseEvent
+    class NavigateToRoom(val roomId: Int) : HouseEvent
+    data class ShowError(val message: String) : HouseEvent
+}
+
 class HouseViewModel(
-    private val houseDao: HomeDao,
-    private val roomDao: RoomDao,
-    private val currentHouseId: String
+    private val currentHouseId: String,
+    private val houseRepository: HouseRepository,
 ) : ViewModel() {
+    private val _houseUiState = MutableStateFlow(HouseUiState())
+    val houseUiState: StateFlow<HouseUiState> = combine(
+        _houseUiState,
+        houseRepository.getRoomsForHouse(currentHouseId),
+        houseRepository.getHouseById(currentHouseId)
+    ) { state, bd, house->
+        state.copy(listRoom = bd,house = house)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HouseUiState()
+    )
 
-    val currentHouse: StateFlow<House?>
-    val roomsInHouse: StateFlow<List<Room>>
+    private val _eventsHouse = Channel<HouseEvent>(Channel.BUFFERED)
+    val eventsHouse = _eventsHouse.receiveAsFlow()
 
-    private val houseAndRooms = houseDao.getHouseWithRooms(currentHouseId)
-
-    init {
-        // 2. ПРЕОБРАЗУЕМ ПОТОКИ ИЗ DAO В STATEFLOW
-        currentHouse = houseAndRooms
-            .combine(houseDao.getHouseByIdFlow(currentHouseId)) { houseWithRooms, house ->
-                houseWithRooms?.house ?: house
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = null
-            )
-
-        roomsInHouse = houseAndRooms
-            .combine(roomDao.getRoomsForHouseFlow(currentHouseId)) { houseWithRooms, rooms ->
-                houseWithRooms?.rooms ?: rooms
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000),
-                initialValue = emptyList()
-            )
-    }
-
-    fun addRoom(newRoomData: Room) {
+    fun addNewRoom(houseId: String) {
         viewModelScope.launch {
-            val roomWithHouseId = newRoomData.copy(houseId = currentHouseId)
-            roomDao.insertRoom(roomWithHouseId)
-            // Обновление дома произойдет автоматически, так как roomsInHouse изменится
-            recalculateTotalsAndUpdateHouse()
+            _eventsHouse.send(HouseEvent.NavigateToNewRoom(houseId))
         }
     }
 
-    fun updateRoom(room: Room) {
+    fun editRoom(roomId: Int) {
         viewModelScope.launch {
-            roomDao.updateRoom(room)
-            recalculateTotalsAndUpdateHouse()
+            _eventsHouse.send(HouseEvent.NavigateToRoom(roomId))
         }
     }
 
-    fun removeRoom(roomToRemove: Room) {
+    fun deleteRoom(roomId: Int) {
         viewModelScope.launch {
-            roomDao.deleteRoom(roomToRemove)
-            recalculateTotalsAndUpdateHouse()
-        }
-    }
-
-    // 3. УПРОЩЕННЫЙ МЕТОД ПЕРЕСЧЕТА
-    private fun recalculateTotalsAndUpdateHouse() {
-        viewModelScope.launch {
-            val house = currentHouse.value ?: return@launch
-            val rooms = roomsInHouse.value
-
-            val newTotalWallArea = rooms.sumOf { it.wallArea }.toInt()
-            val newTotalWindowMetre = rooms.sumOf { it.windowMetre }.toInt()
-
-            // 4. ПРОВЕРЯЕМ, НУЖНО ЛИ ОБНОВЛЕНИЕ, ИСПОЛЬЗУЯ ПОЛЯ HOUSE
-            if (house.totalWallArea!= newTotalWallArea || house.totalWindowMetre != newTotalWindowMetre) {
-                val updatedHouse = house.copy(
-                    totalWallArea = newTotalWallArea,
-                    totalWindowMetre = newTotalWindowMetre,
-                    lastModified = System.currentTimeMillis()
-                )
-                houseDao.updateHouse(updatedHouse)
+            when (val result = houseRepository.safeDeleteRoom(roomId)) {
+                is Result.Success -> {
+                    Unit
+                }
+                is Result.Error -> {
+                    _eventsHouse.send(
+                        HouseEvent.ShowError(
+                            result.throwable.message ?: "Не удалось удалисть комнату"
+                        )
+                    )
+                }
+                is Result.Loading -> Unit
             }
         }
     }
@@ -97,13 +90,16 @@ class HouseViewModel(
         private val application: Application,
         private val houseId: String
     ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(HouseViewModel::class.java)) {
-                val db = AppDatabase.getDatabase(application)
-                @Suppress("UNCHECKED_CAST")
-                return HouseViewModel(db.houseDao(), db.roomDao(), houseId) as T
-            }
-            throw IllegalArgumentException("Unknown ViewModel class")
+            val database = AppDatabase.getDatabase(application)
+            val repository = HouseRepositoryImpl(
+                database.houseDao(), database.roomDao()
+            )
+            return HouseViewModel(
+                currentHouseId = houseId,
+                houseRepository = repository
+            ) as T
         }
     }
 }

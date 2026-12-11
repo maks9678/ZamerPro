@@ -26,8 +26,8 @@ interface RoomDao {
     @Query("SELECT * FROM rooms WHERE houseId = :houseId")
     suspend fun getRoomsForHouseSuspend(houseId: String): List<Room>
 
-    @Delete
-    suspend fun deleteRoom(room: Room)
+    @Query("DELETE FROM rooms WHERE id = :roomId")
+    suspend fun deleteRoom(roomId: Int)
 
     @Transaction
     @Query("SELECT * FROM rooms WHERE id = :roomId")

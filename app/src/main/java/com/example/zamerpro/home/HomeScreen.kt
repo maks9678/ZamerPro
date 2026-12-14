@@ -1,6 +1,7 @@
 package com.example.zamerpro.home
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
@@ -42,14 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import androidx.navigation.compose.rememberNavController
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.Room
-import com.example.zamerpro.room.NEW_ROOM_RESULT_KEY
-import com.example.zamerpro.room.ROOM_INPUT_ROUTE
-import com.example.zamerpro.room.UPDATED_ROOM_RESULT_KEY
+import com.example.zamerpro.di.AppViewModelProvider
 import kotlinx.coroutines.launch
 
 const val HOUSE_SCREEN_ROUTE = "houseScreen"
@@ -77,76 +77,64 @@ val previewHouse = House(
 
 @Composable
 fun HouseScreen(
-    navController: NavController,
+    onNavigateToNewRoom: () -> Unit,
+    onNavigateToRoom: (idRoom: Int) -> Unit,
     houseId: String,
 ) {
-    val application = LocalContext.current.applicationContext as Application
     val viewModel: HouseViewModel = viewModel(
-        factory = HouseViewModel.HouseViewModelFactory(application, houseId)
-    )
-
-    val currentHouse by viewModel.currentHouse.collectAsState()
-    val roomsInHouse by viewModel.roomsInHouse.collectAsState()
-
-
-    val newRoomResult = navController.currentBackStackEntry
-        ?.savedStateHandle
-        ?.getLiveData<Room>(NEW_ROOM_RESULT_KEY)?.observeAsState()
-
-    LaunchedEffect(newRoomResult?.value) {
-        newRoomResult?.value?.let { room ->
-            viewModel.addRoom(room) // room здесь без houseId
-            navController.currentBackStackEntry?.savedStateHandle?.remove<Room>(
-                NEW_ROOM_RESULT_KEY
-            )
-        }
-    }
-    val updatedRoomResult = navController.currentBackStackEntry
-        ?.savedStateHandle
-        ?.getLiveData<Room>(UPDATED_ROOM_RESULT_KEY)?.observeAsState() // Используем новый ключ
-
-    LaunchedEffect(updatedRoomResult?.value) {
-        updatedRoomResult?.value?.let { room ->
-            viewModel.updateRoom(room) // Предполагаем, что в ViewModel будет такой метод
-            navController.currentBackStackEntry?.savedStateHandle?.remove<Room>(
-                UPDATED_ROOM_RESULT_KEY
-            )
-        }
-    }
-        HouseScreenInternal(
-            navController = navController,
-            currentHouse = currentHouse,
-            roomsInHouse = roomsInHouse,
-            onAddRoomClicked = {
-                navController.navigate("$ROOM_INPUT_ROUTE/$houseId") // Передаем houseId
-            },
-            onRemoveRoomClicked = { room ->
-
-                viewModel.removeRoom(room)
-            },
-            onEditRoomClicked = { room ->
-                navController.navigate("$ROOM_INPUT_ROUTE/${room.houseId}?roomId=${room.id}")
-            }
+        key = "house_$houseId",
+        factory = AppViewModelProvider(
+            application = LocalContext.current.applicationContext as Application,
+            houseId = houseId
         )
-    }
+    )
+    val uiHouseState = viewModel.houseUiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
 
+    LaunchedEffect(
+        viewModel.eventsHouse, lifecycleOwner
+    ) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.eventsHouse.collect { event ->
+                when (event) {
+                    is HouseEvent.NavigateToNewRoom -> onNavigateToNewRoom()
+                    is HouseEvent.NavigateToRoom -> onNavigateToRoom(event.roomId)
+                    is HouseEvent.ShowError -> Toast.makeText(
+                        context,
+                        event.message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+    HouseScreenInternal(
+        uiState = uiHouseState.value, // или просто uiHouseState, если использовали делегат 'by'
+        onAddRoomClicked = {
+            viewModel.addNewRoom(houseId)
+        },
+        onRemoveRoomClicked = viewModel::deleteRoom,
+        onEditRoomClicked = viewModel::editRoom,
+    )
+}
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HouseScreenInternal(
-    navController: NavController, // NavController все еще может быть нужен для навигации с кнопок
-    currentHouse: House?,
-    roomsInHouse: List<Room>,
+    uiState: HouseUiState,
     onAddRoomClicked: () -> Unit,
-    onRemoveRoomClicked: (Room) -> Unit,
-    onEditRoomClicked: (Room) -> Unit,
+    onRemoveRoomClicked: (Int) -> Unit,
+    onEditRoomClicked: (Int) -> Unit,
     modifier: Modifier = Modifier // Добавим modifier
 ) {
-    Scaffold { paddingValues ->
+    Scaffold(
+        modifier = modifier
+    ) { paddingValues ->
 
         LazyColumn(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .background(MaterialTheme.colorScheme.background)
@@ -173,7 +161,7 @@ fun HouseScreenInternal(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = "${if (roomsInHouse.isEmpty()) 0 else (currentHouse?.totalWallArea ?: 0)} м²",
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else (uiState.wallArea())} м²",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -189,7 +177,7 @@ fun HouseScreenInternal(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = "${if (roomsInHouse.isEmpty()) 0 else (currentHouse?.totalWindowMetre ?: 0)} м",
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else (uiState.lengthReveals())} м",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -200,7 +188,7 @@ fun HouseScreenInternal(
             // Кнопка "Добавить новую комнату"
             item {
                 Button(
-                    onClick = onAddRoomClicked, // Используем коллбэк
+                    onClick = { onAddRoomClicked() }, // Используем коллбэк
                     modifier = Modifier
                         .fillMaxWidth(0.95f)
                         .padding(vertical = 4.dp)
@@ -210,7 +198,7 @@ fun HouseScreenInternal(
                     Text("Добавить новую комнату")
                 }
             }
-            if (roomsInHouse.isNotEmpty()) {
+            if (uiState.listRoom.isNotEmpty()) {
                 item {
                     Text(
                         text = "Список комнат:",
@@ -218,11 +206,11 @@ fun HouseScreenInternal(
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
-                items(roomsInHouse, key = { room -> room.id }) { roomData ->
+                items(uiState.listRoom, key = { room -> room.id }) { roomData ->
                     RoomInHouseItem(
                         room = roomData,
-                        onRemoveClick = { onRemoveRoomClicked(roomData) },
-                        onItemClick = { onEditRoomClicked(roomData) }
+                        onRemoveClick = { onRemoveRoomClicked(roomData.id) },
+                        onItemClick = { onEditRoomClicked(roomData.id) }
                     )
                 }
             } else {
@@ -365,9 +353,7 @@ fun RoomInHouseItem(
 fun HouseScreenEmptyPreview() {
     MaterialTheme {
         HouseScreenInternal(
-            navController = rememberNavController(),
-            currentHouse = previewHouse.copy(name = "Пустой Дом (Превью)"),
-            roomsInHouse = emptyList(),
+            uiState = HouseUiState(),
             onAddRoomClicked = {},
             onRemoveRoomClicked = {},
             onEditRoomClicked = {}
@@ -380,9 +366,7 @@ fun HouseScreenEmptyPreview() {
 fun HouseScreenWithDataPreview() {
     MaterialTheme {
         HouseScreenInternal( // Назовем внутренний Composable иначе
-            navController = rememberNavController(),
-            currentHouse = previewHouse,
-            roomsInHouse = previewsRoom,
+            uiState = HouseUiState(),
             onAddRoomClicked = {},
             onRemoveRoomClicked = {},
             onEditRoomClicked = {}

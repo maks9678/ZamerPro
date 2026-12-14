@@ -2,11 +2,13 @@ package com.example.zamerpro.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val DarkBlue = Color(0xFF0e162f)
-val DarkBlue2 = Color(0xFF041925)
-val DarkBlue3 = Color(0xFF051A27)
-val Blue = Color(0xFF3396ff)
-val Grey = Color(0xFF7f9f9f)
-val LightBlue = Color(0xFFa2dcf6)
-val White =  Color(0xFFf2fdff)
-val WhiteBlue = Color(0xFFD7ECF8)
+val background = Color(0xFF0F1622)
+val surfaceContainer = Color(0xFF182232)
+val surfaceContainerHigh = Color(0xFF212D40)
+val outlineVariant = Color(0xFF2D3B52)
+val primary = Color(0xFF8ED8F8)
+val LightBlueonPrimary = Color(0xFF0A1D29)
+val secondaryContainer =  Color(0xFF2A485E)
+val onBackground = Color(0xFFF1F5F9)
+val onSurfaceVariant = Color(0xFF8FA1B9)
+val horizontalGradient = Color(0xFF2A3B5C)

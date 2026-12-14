@@ -59,6 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.zamerpro.di.AppViewModelProvider
 import kotlinx.coroutines.launch
 
 const val HOUSES_LIST_SCREEN_ROUTE = "housesListScreen"
@@ -142,7 +143,6 @@ fun HousesListScreenWithDialogPreview() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HousesListScreen(
     modifier: Modifier = Modifier,

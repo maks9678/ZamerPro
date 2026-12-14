@@ -21,62 +21,21 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
+data class RoomUiState(
+    val room: Room? = null,
+    val
+)
 class RoomViewModel(
     private val houseId: String,
     val currentRoomId: Int?,
     private val db: AppDatabase
 ) : ViewModel() {
 
-    val homeDao = db.houseDao()
-    val roomDao = db.roomDao()
-    private val _roomName = MutableStateFlow("")
-    val roomName: StateFlow<String> = _roomName.asStateFlow()
-
-    fun updateRoomName(newName: String) {
-        _roomName.value = newName
-    }
-
-    // --- Основные параметры комнаты ---
-    private val _roomHeight = MutableStateFlow("")
-    val roomHeight: StateFlow<String> = _roomHeight.asStateFlow()
-    private val _roomWidth = MutableStateFlow("")
-    val roomWidth: StateFlow<String> = _roomWidth.asStateFlow()
-    private val _roomLength = MutableStateFlow("")
-    val roomLength: StateFlow<String> = _roomLength.asStateFlow()
-
-    private val _roomArea = MutableStateFlow(0.0)
-    val roomArea: StateFlow<Double> = _roomArea.asStateFlow()
-    private val _roomMetre = MutableStateFlow(0.0)
-    val roomMetre: StateFlow<Double> = _roomMetre.asStateFlow()
-
-    private val _windows = MutableStateFlow(listOf(ItemDimension()))
-    val windows: StateFlow<List<ItemDimension>> = _windows.asStateFlow()
-
-    private val _standardOrCustomWall = MutableStateFlow(VariantCountingWall.STANDARD)
-    val standardOrCustomWall = _standardOrCustomWall.asStateFlow()
-    private val _customWalls = MutableStateFlow(listOf(ItemDimension()))
-    val customWalls: StateFlow<List<ItemDimension>> = _customWalls.asStateFlow()
-
-    val isDataValid: StateFlow<Boolean> = combine(
-        roomLength, roomWidth, roomHeight
-    )
-    { length, width, heigth ->
-        (length.toDoubleOrNull() ?: 0.0) > 0.0 && (width.toDoubleOrNull()
-            ?: 0.0) > 0.0 && (heigth.toDoubleOrNull() ?: 0.0) > 0.0
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = false
-    )
-
     init {
         // Если это режим редактирования, загружаем данные комнаты
         if (currentRoomId != null) {
             viewModelScope.launch {
-                // Предполагается, что roomDao.getRoomWithObjects - это suspend-функция,
-                // возвращающая RoomWithObjects? или Flow<RoomWithObjects>
-                val roomWithObjects = roomDao.getRoomWithObjects(currentRoomId)?.firstOrNull()
+                val roomWithObjects = db.roomDao().getRoomWithObjects(currentRoomId).firstOrNull()
                 roomWithObjects?.let { existingData ->
                     val existingRoom = existingData.room
                     _roomName.value = existingRoom.name
@@ -119,6 +78,10 @@ class RoomViewModel(
                 }
             }
         }
+    }
+
+    fun updateRoomName(newName: String) {
+        _roomName.value = newName
     }
 
     fun updateRoomHeight(newHeight: String) {

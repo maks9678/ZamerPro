@@ -16,6 +16,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.android.parcel.Parcelize
 import kotlinx.parcelize.IgnoredOnParcel
+import kotlinx.serialization.Serializable
 import java.util.UUID
 
 data class Supplies(        //расходники
@@ -24,7 +25,25 @@ data class Supplies(        //расходники
     val name:String,
     val price:Int,
 )
+@Serializable
+sealed interface RoomGeometry {
+    @Serializable
+    data class Rectangular(
+        val width: Double,
+        val length: Double,
+        val height: Double
+    ) : RoomGeometry
 
+    @Serializable
+    data class CustomWalls(
+        val walls: List<WallItem>
+    ) : RoomGeometry
+
+
+}
+data class WallItem (
+    val area
+)
 
 @TypeConverters(Converters::class)
 @Entity(
@@ -81,13 +100,11 @@ data class Opening(
     val height: Double
 )
 
-//НАДО ПЕРЕМЕСТИТЬ В КОМНАТУ
-@Parcelize
 data class ItemDimension(
-    var id: String = UUID.randomUUID().toString(),
-    var width: String = "",
-    var height: String = ""
-) : Parcelable
+    val id: String = UUID.randomUUID().toString(),
+    val width: Double = 0.0,
+    val height: Double = 0.0,
+)
 
 @TypeConverters(Converters::class)
 @Entity(tableName = "houses")
@@ -114,7 +131,6 @@ data class HouseWithRooms(
     val rooms: List<Room>
 )
 
-@Parcelize
 @Entity(tableName = "rooms")
 @TypeConverters(Converters::class)
 data class Room(
@@ -122,20 +138,13 @@ data class Room(
     val id: Int = 0,
     val houseId: String,
     val name: String,
-    var width: Double,
-    var length: Double,
-    var height: Double,
-    var windowMetre: Double,
-    val wallArea: Double,// Площадь СТЕН (для обоев): floorPerimeter * height
-    val floorArea: Double,// Площадь ПОЛА: width * length
-    val countingWindows: Int,
-) : Parcelable{
-    @IgnoredOnParcel
-    val textWindowsMetre: String
-        get() = String.format("%.2f",windowMetre)
-    @IgnoredOnParcel
-    val textArea: String
-        get() = String.format("%.2f",wallArea)
+    val size: RoomGeometry,
+    val listWindow:List<ItemDimension>,
+    val listDoor:List<ItemDimension>,
+) {
+    fun countWallArea(): Double{
+        return 0.0
+    }
 }
 
 data class RoomWithObjects(

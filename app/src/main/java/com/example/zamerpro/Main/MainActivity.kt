@@ -12,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.zamerpro.di.HouseDetailsScreen
 import com.example.zamerpro.home.HOUSE_SCREEN_ROUTE
 import com.example.zamerpro.homes.HousesListScreen
 import com.example.zamerpro.room.ROOM_INPUT_ROUTE

@@ -1,4 +1,4 @@
-package com.example.zamerpro.Main
+package com.example.zamerpro.di
 
 import android.app.Application
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +38,7 @@ import com.example.zamerpro.home.HouseScreen
 import com.example.zamerpro.home.HouseViewModel
 import com.example.zamerpro.materials.MATERIAL_SCREEN_ROUTE
 import com.example.zamerpro.materials.MaterialsScreen
+import com.example.zamerpro.room.NEW_ROOM_RESULT_KEY
 import com.example.zamerpro.room.ROOM_INPUT_ROUTE
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +51,7 @@ fun HouseDetailsScreen(
     // `key` гарантирует, что ViewModel будет жить, пока мы на экране этого дома
     val houseViewModel: HouseViewModel = viewModel(
         key = "house_$houseId",
-        factory = HouseViewModel.HouseViewModelFactory(
+        factory = AppViewModelProvider(
             application = LocalContext.current.applicationContext as Application,
             houseId = houseId
         )
@@ -94,7 +95,12 @@ fun HouseDetailsScreen(
             composable(HouseDetailsNavItem.Rooms.route) {
                 // Передаем rootNavController для перехода на экран создания комнаты
                 HouseScreen(
-                    navController = rootNavController,
+                    onNavigateToRoom = {roomId ->
+                        detailsNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=$roomId")
+                    },
+                    onNavigateToNewRoom = {
+                        detailsNavController.navigate("$NEW_ROOM_RESULT_KEY/$houseId")
+                    },
                     houseId = houseId,
                 )
             }

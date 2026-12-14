@@ -3,8 +3,8 @@ package com.example.zamerpro.Dao
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Room
-import com.example.zamerpro.Result
-import com.example.zamerpro.safeCall
+import com.example.zamerpro.di.Result
+import com.example.zamerpro.di.safeCall
 import kotlinx.coroutines.flow.Flow
 
 /**

@@ -1,14 +1,10 @@
 package com.example.zamerpro.homes
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Dao.HouseRepository
-import com.example.zamerpro.Dao.HouseRepositoryImpl
 import com.example.zamerpro.Class.House
-import com.example.zamerpro.Result
+import com.example.zamerpro.di.Result
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,7 +52,7 @@ class HousesListViewModel(
 
     fun onShowDialogChange(show: Boolean) {
         _uiState.update {
-                it.copy(isDialogNewHouseVisible = show, newHouseName = "")
+            it.copy(isDialogNewHouseVisible = show, newHouseName = "")
         }
     }
 
@@ -72,14 +68,19 @@ class HousesListViewModel(
             when (val result = houseRepository.safeCreateHouse(name = nameNewHouse)) {
                 is Result.Success -> {
                     _uiState.update {
-                        it.copy(isLoading = false,isDialogNewHouseVisible = false, searchQuery = "")
+                        it.copy(
+                            isLoading = false,
+                            isDialogNewHouseVisible = false,
+                            searchQuery = "",
+                            newHouseName = ""
+                        )
                     }
                     _events.send(HousesEvent.NavigateToHouse(result.data))
                 }
 
                 is Result.Error -> {
                     _uiState.update {
-                        it.copy(isLoading = false,)
+                        it.copy(isLoading = false)
                     }
                     _events.send(
                         HousesEvent.ShowError(
@@ -117,15 +118,3 @@ class HousesListViewModel(
     }
 }
 
-class AppViewModelProvider(private val application: Application) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(HousesListViewModel::class.java)) {
-            val database = AppDatabase.getDatabase(application)
-            val repository = HouseRepositoryImpl(
-                database.houseDao(), database.roomDao()
-            )
-            @Suppress("UNCHECKED_CAST") return HousesListViewModel(houseRepository = repository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
-    }
-}

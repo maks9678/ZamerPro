@@ -1,178 +1,194 @@
 package com.example.zamerpro.room
 
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.util.copy
 import androidx.room.withTransaction
 import com.example.zamerpro.Class.ItemDimension
-import com.example.zamerpro.Class.Opening
-import com.example.zamerpro.Class.OpeningType
+import com.example.zamerpro.Class.DimensionItem
 import com.example.zamerpro.Class.Room
-import com.example.zamerpro.Dao.AppDatabase
+import com.example.zamerpro.Class.RoomGeometry
+import com.example.zamerpro.Dao.HouseRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
+import kotlin.collections.plus
+
 data class RoomUiState(
-    val room: Room? = null,
-    val
+    val roomName: String = "",
+    val height: String = "",
+    val width: String = "",
+    val length: String = "",
+    val customWalls: List<SingleValueInput> = emptyList(),
+    val variantCountingWall: VariantCountingWall = VariantCountingWall.STANDARD,
+    val listWindows: List<DimensionInput> = emptyList(),
+    val listDoor: List<DimensionInput> = emptyList(),
+    val listCustomArea: List<String> = emptyList(),
+    val isLoading: Boolean = false,
+
+    )
+
+data class DimensionInput(
+    val id: String = UUID.randomUUID().toString(),
+    val width: String = "",
+    val height: String = "",
 )
+
+data class SingleValueInput
+    (
+    val id: String = UUID.randomUUID().toString(),
+    val value: String = ""
+)
+
+sealed interface RoomEvent {
+    object NavigateBackToHouse : RoomEvent
+
+    data class ShowError(val message: String) : RoomEvent
+}
+
 class RoomViewModel(
     private val houseId: String,
     val currentRoomId: Int?,
-    private val db: AppDatabase
+    private val repository: HouseRepository
 ) : ViewModel() {
 
+    private val _uiStateRoom = MutableStateFlow(RoomUiState())
+    val uiStateRoom: StateFlow<RoomUiState> = _uiStateRoom.asStateFlow()
+
+    private val _events = Channel<RoomEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+
     init {
-        // Если это режим редактирования, загружаем данные комнаты
         if (currentRoomId != null) {
+            _uiStateRoom.update { it.copy(isLoading = true) }
             viewModelScope.launch {
-                val roomWithObjects = db.roomDao().getRoomWithObjects(currentRoomId).firstOrNull()
-                roomWithObjects?.let { existingData ->
-                    val existingRoom = existingData.room
-                    _roomName.value = existingRoom.name
-
-                    _roomHeight.value = existingRoom.height.toString()
-                    _roomLength.value = existingRoom.length.toString()
-                    _roomWidth.value = existingRoom.width.toString()
-
-                    // Загружаем данные для окон, дверей и т.д.
-                    _doors.value = existingData.openings
-                        .filter { it.type == OpeningType.DOOR }
-                        .map { opening ->
-                            // Явно указываем, что ItemDimension находится внутри Room
-                            ItemDimension(
-                                id = opening.id,
-                                width = opening.width.toString(),
-                                height = opening.height.toString()
+                val roomIsBD = repository.getRoom(currentRoomId).firstOrNull()
+                roomIsBD?.let { room ->
+                    _uiStateRoom.update {
+                        it.copy(
+                            roomName = room.name,
+                            listDoor = room.listDoor.map { item ->
+                                DimensionInput(
+                                    id = item.id,
+                                    width = item.width.toString(),
+                                    height = item.height.toString()
+                                )
+                            },
+                            listWindows = room.listWindow.map { item ->
+                                DimensionInput(
+                                    id = item.id,
+                                    width = item.width.toString(),
+                                    height = item.height.toString()
+                                )
+                            },
+                            listCustomArea = room.listCustomArea.map { item ->
+                                item.toString()
+                            },
+                        )
+                    }
+                    when (val geo = room.sizeArea) {
+                        is RoomGeometry.Rectangular -> _uiStateRoom.update {
+                            it.copy(
+                                variantCountingWall = VariantCountingWall.STANDARD,
+                                width = geo.width.toString(),
+                                height = geo.height.toString(),
+                                length = geo.length.toString(),
                             )
                         }
 
-                    _windows.value = existingData.openings
-                        .filter { it.type == OpeningType.WINDOW }
-                        .map { opening ->
-                            ItemDimension(
-                                id = opening.id,
-                                width = opening.width.toString(),
-                                height = opening.height.toString()
+                        is RoomGeometry.CustomWalls -> _uiStateRoom.update {
+                            it.copy(
+                                variantCountingWall = VariantCountingWall.CUSTOM,
+                                customWalls = geo.walls.map { item -> item as DimensionInput },
                             )
                         }
-
-                    _customWalls.value = existingData.openings
-                        .filter { it.type == OpeningType.OTHER_METRE }
-                        .map { opening ->
-                            ItemDimension(
-                                id = opening.id,
-                                width = opening.width.toString(),
-                                height = opening.height.toString()
-                            )
-                        }
+                    }
                 }
+                _uiStateRoom.update { it.copy(isLoading = false) }
             }
         }
     }
 
+
     fun updateRoomName(newName: String) {
-        _roomName.value = newName
+        _uiStateRoom.update { it.copy(roomName = newName) }
     }
 
     fun updateRoomHeight(newHeight: String) {
-        _roomHeight.value = newHeight
+        _uiStateRoom.update { it.copy(height = newHeight) }
     }
 
     fun updateRoomWidth(newWidth: String) {
-        _roomWidth.value = newWidth
+        _uiStateRoom.update { it.copy(width = newWidth) }
     }
 
     fun updateRoomLength(newLength: String) {
-        _roomLength.value = newLength
+        _uiStateRoom.update { it.copy(length = newLength) }
     }
 
-    private val _doors = MutableStateFlow(listOf(ItemDimension()))
-    val doors: StateFlow<List<ItemDimension>> = _doors.asStateFlow()
+    fun addCustomWalls() {
+        _uiStateRoom.update { it.copy(customWalls = it.customWalls + SingleValueInput()) }
+    }
+
+    fun updateRoomCustomWalls(id: String, newCustomWalls: String) {
+        _uiStateRoom.update {
+            it.copy(customWalls = it.customWalls.map { item ->
+                if (item.id == id) item.copy(value = newCustomWalls)
+                else item
+            })
+        }
+    }
+
+    fun removeCustomWall(id: String) {
+        _uiStateRoom.update { it.copy(customWalls = it.customWalls.filterNot { it.id == id }) }
+    }
 
     fun addDoor() {
-        _doors.update { currentDoors -> currentDoors + ItemDimension() }
+        _uiStateRoom.update { it.copy(listDoor = it.listDoor + DimensionInput()) }
     }
 
-    fun removeDoor(item: ItemDimension) {
-        _doors.update { currentDoors -> currentDoors.filterNot { it.id == item.id } }
-    }
-
-    fun updateDoorWidth(index: Int, newWidth: String) {
-        _doors.update { currentDoors ->
-            currentDoors.mapIndexed { i, item ->
-                if (i == index) item.copy(width = newWidth) else item
-            }
+    fun updateDoor(newDoor: DimensionInput) {
+        _uiStateRoom.update { state ->
+            state.copy(listDoor = state.listDoor.map { door ->
+                if (door.id == newDoor.id) door.copy(
+                    width = newDoor.width,
+                    height = newDoor.height
+                )
+                else door
+            })
         }
     }
 
-    fun updateDoorHeight(index: Int, newHeight: String) {
-        _doors.update { currentDoors ->
-            currentDoors.mapIndexed { i, item ->
-                if (i == index) item.copy(height = newHeight) else item
-            }
-        }
+    fun removeDoor(item: DimensionInput) {
+        _uiStateRoom.update { it -> it.copy(listDoor = it.listDoor.filterNot { it.id == item.id }) }
     }
 
-    // --- Окна ---
 
     fun addWindow() {
-        _windows.update { currentWindows -> currentWindows + ItemDimension() }
+        _uiStateRoom.update { it.copy(roomName = newName) }
     }
 
     fun removeWindow(item: ItemDimension) {
-        _windows.update { currentWindows -> currentWindows.filterNot { it.id == item.id } }
+        _uiStateRoom.update { it.copy(roomName = newName) }
     }
 
-    fun updateWindowWidth(index: Int, newWidth: String) {
-        _windows.update { currentWindows ->
-            currentWindows.mapIndexed { i, item ->
-                if (i == index) item.copy(width = newWidth) else item
-            }
-        }
-    }
-
-    fun updateWindowHeight(index: Int, newHeight: String) {
-        _windows.update { currentWindows ->
-            currentWindows.mapIndexed { i, item ->
-                if (i == index) item.copy(height = newHeight) else item
-            }
-        }
-    }
-
-    // --- Дополнительные стены ---
+// --- Дополнительные стены ---
 
     fun addCustomWall() {
-        _customWalls.update { currentCustomWalls -> currentCustomWalls + ItemDimension() }
+        _uiStateRoom.update { it.copy(roomName = newName) }
     }
 
     fun removeCustomWall(item: ItemDimension) {
-        _customWalls.update { currentCustomWalls -> currentCustomWalls.filterNot { it.id == item.id } }
-    }
-
-    fun updateCustomWallWidth(index: Int, newWidth: String) {
-        _customWalls.update { currentCustomWalls ->
-            currentCustomWalls.mapIndexed { i, item ->
-                if (i == index) item.copy(width = newWidth) else item
-            }
-        }
-    }
-
-    fun updateCustomWallHeight(index: Int, newHeight: String) {
-        _customWalls.update { currentCustomWalls ->
-            currentCustomWalls.mapIndexed { i, item ->
-                if (i == index) item.copy(height = newHeight) else item
-            }
-        }
+        _uiStateRoom.update { it.copy(roomName = newName) }
     }
 
     /**
@@ -180,7 +196,7 @@ class RoomViewModel(
      * Возвращает пару: объект Room и список его проемов (Openings).
      * Возвращает null, если основные данные некорректны.
      */
-    fun prepareRoomForSave(): Pair<Room, List<Opening>>? {
+    fun prepareRoomForSave(): Pair<Room, List<DimensionItem>>? {
         val name = _roomName.value.trim()
         val width = _roomWidth.value.toDoubleOrNull()
         val length = _roomLength.value.toDoubleOrNull()
@@ -201,8 +217,10 @@ class RoomViewModel(
                 0.0
             }
         }
-        val windowArea =_windows.value.sumOf { itemDimension ->  itemDimension.width.toDouble() * itemDimension.height.toDouble() }
-        val doorArea = _doors.value.sumOf{itemDimension -> itemDimension.width.toDouble()*itemDimension.height.toDouble()}
+        val windowArea =
+            _windows.value.sumOf { itemDimension -> itemDimension.width.toDouble() * itemDimension.height.toDouble() }
+        val doorArea =
+            _doors.value.sumOf { itemDimension -> itemDimension.width.toDouble() * itemDimension.height.toDouble() }
         val floorArea = width * length
         val wallArea = (width + length) * 2 * height - windowArea - doorArea
         val countingWindows = _windows.value.filter { window ->
@@ -226,7 +244,7 @@ class RoomViewModel(
         )
 
         // 4. Собираем и конвертируем все проемы (двери, окна и т.д.) в список Opening
-        val openingsToSave = mutableListOf<Opening>()
+        val openingsToSave = mutableListOf<DimensionItem>()
 
         val doorsList = _doors.value
             .mapNotNull { it.toOpening(OpeningType.DOOR, currentRoomId ?: 0) }
@@ -249,11 +267,11 @@ class RoomViewModel(
      * Вспомогательная функция для конвертации UI-состояния (ItemDimension) в сущность БД (Opening).
      * Возвращает null, если данные некорректны.
      */
-    private fun ItemDimension.toOpening(type: OpeningType, roomId: Int): Opening? {
+    private fun ItemDimension.toOpening(type: OpeningType, roomId: Int): DimensionItem? {
         val w = this.width.toDoubleOrNull()
         val h = this.height.toDoubleOrNull()
         if (w == null || w <= 0 || h == null || h <= 0) return null
-        return Opening(id = this.id, roomId = roomId, type = type, width = w, height = h)
+        return DimensionItem(id = this.id, roomId = roomId, type = type, width = w, height = h)
     }
 
     suspend fun saveRoomData() {
@@ -310,7 +328,8 @@ class RoomViewModel(
             }
         }
     }
-    fun updateVariantCountingWall(variant: VariantCountingWall){
+
+    fun updateVariantCountingWall(variant: VariantCountingWall) {
         _standardOrCustomWall.value = variant
     }
 }

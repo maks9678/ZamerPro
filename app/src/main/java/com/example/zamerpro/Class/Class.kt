@@ -1,6 +1,5 @@
 package com.example.zamerpro.Class
 
-import android.os.Parcelable
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -11,39 +10,36 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import com.example.zamerpro.Price.Multiplicand
 import com.example.zamerpro.materials.MaterialType
-import com.example.zamerpro.materials.MaterialsViewModel
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import kotlinx.android.parcel.Parcelize
-import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
-data class Supplies(        //расходники
+data class Supplies(
+    //расходники
     @PrimaryKey(autoGenerate = true)
-    val id : Int = 0,
-    val name:String,
-    val price:Int,
+    val id: Int = 0,
+    val name: String,
+    val price: Int,
 )
+
 @Serializable
 sealed interface RoomGeometry {
     @Serializable
     data class Rectangular(
-        val width: Double,
-        val length: Double,
-        val height: Double
+        val width: Double = 0.0,
+        val length: Double = 0.0,
+        val height: Double = 0.0,
     ) : RoomGeometry
 
     @Serializable
     data class CustomWalls(
-        val walls: List<WallItem>
+        val walls: List<WallItem> = emptyList()
     ) : RoomGeometry
-
-
 }
-data class WallItem (
-    val area
-)
+data class WallItem(
+    val area: Double = 0.0,
+    )
 
 @TypeConverters(Converters::class)
 @Entity(
@@ -69,16 +65,13 @@ enum class Measurement(val displayName: String, val shortForm: String) {
 
 @Entity(tableName = "material")
 data class Material(
-    @PrimaryKey (autoGenerate = true)
+    @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
     val name: String,
     val unit: MaterialType,
-    val intake:Int,
+    val intake: Int,
 )
 
-enum class OpeningType {
-    DOOR, WINDOW, OTHER_METRE, OTHER_AREA
-}
 
 @Entity(
     tableName = "openings",
@@ -92,10 +85,9 @@ enum class OpeningType {
     ],
     indices = [Index("roomId")]
 )
-data class Opening(
+data class DimensionItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val roomId: Int,
-    val type: OpeningType,
     val width: Double,
     val height: Double
 )
@@ -115,9 +107,9 @@ data class House(
     val totalWallArea: Int = 0,
     val totalWindowMetre: Int = 0,
     val totalQuantityWindows: Int = 0,
-    val listMaterial:List<Int> = emptyList(),
+    val listMaterial: List<Int> = emptyList(),
     val listWork: List<Int> = emptyList(),
-    val listSupplies:List<Supplies> = emptyList(),
+    val listSupplies: List<Supplies> = emptyList(),
 )
 
 data class HouseWithRooms(
@@ -138,28 +130,20 @@ data class Room(
     val id: Int = 0,
     val houseId: String,
     val name: String,
-    val size: RoomGeometry,
-    val listWindow:List<ItemDimension>,
-    val listDoor:List<ItemDimension>,
-) {
-    fun countWallArea(): Double{
+    val sizeArea: RoomGeometry,
+    val listWindow: List<ItemDimension>,
+    val listDoor: List<ItemDimension>,
+    val listCustomArea: List<ItemDimension>,
+
+    ) {
+    fun countWallArea(): Double {
         return 0.0
     }
 }
 
-data class RoomWithObjects(
-    @Embedded
-    val room: Room,
-    @Relation(
-        entity = Opening::class, // Указываем, что связываем с Opening
-        parentColumn = "id",
-        entityColumn = "roomId"
-    )
-    val openings: List<Opening> // Список всех дверей и окон
-)
-
 class Converters {
     private val gson = Gson()
+
     @TypeConverter
     fun fromString(value: String?): List<Double> {
         return value?.split(',')?.mapNotNull { it.toDoubleOrNull() } ?: emptyList()
@@ -169,12 +153,14 @@ class Converters {
     fun fromList(list: List<Double>): String {
         return list.joinToString(",")
     }
+
     @TypeConverter
     fun fromIntList(value: List<Int>): String = value.joinToString(",")
 
     @TypeConverter
     fun toIntList(value: String): List<Int> =
         if (value.isEmpty()) emptyList() else value.split(",").map { it.toInt() }
+
     @TypeConverter
     fun fromSuppliesList(value: List<Supplies>?): String? {
         return if (value == null) null else gson.toJson(value)

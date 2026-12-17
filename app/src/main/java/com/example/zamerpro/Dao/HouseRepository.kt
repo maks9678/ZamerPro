@@ -58,6 +58,7 @@ interface HouseRepository {
      * Поток комнат для конкретного дома.
      */
     fun getRoomsForHouse(houseId: String): Flow<List<Room>>
+    suspend fun getRoom(roomId: Int): Flow<Room?>
 }
 
 /**
@@ -105,4 +106,8 @@ class HouseRepositoryImpl(
 
     override fun getRoomsForHouse(houseId: String): Flow<List<Room>> =
         roomDao.getRoomsForHouseFlow(houseId)
+
+    override suspend fun getRoom(roomId: Int): Flow<Room?> =
+        roomDao.getRoomByIdSuspend(roomId)
+
 }

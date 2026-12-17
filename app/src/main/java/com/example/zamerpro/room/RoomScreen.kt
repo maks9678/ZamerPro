@@ -75,7 +75,6 @@ const val ROOM_INPUT_ROUTE = "roomInput"
 const val NEW_ROOM_RESULT_KEY = "new_room_details"
 const val UPDATED_ROOM_RESULT_KEY = "updated_room_details"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoomInputScreenInternal(
     modifier: Modifier = Modifier,

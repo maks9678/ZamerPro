@@ -8,6 +8,7 @@ import com.example.zamerpro.Class.ItemDimension
 import com.example.zamerpro.Class.DimensionItem
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.RoomGeometry
+import com.example.zamerpro.Class.WallItem
 import com.example.zamerpro.Dao.HouseRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -108,7 +109,9 @@ class RoomViewModel(
                         is RoomGeometry.CustomWalls -> _uiStateRoom.update {
                             it.copy(
                                 variantCountingWall = VariantCountingWall.CUSTOM,
-                                customWalls = geo.walls.map { item -> item as DimensionInput },
+                                customWalls = geo.walls.map { item ->
+                                    SingleValueInput(value = item.area.toString())
+                                },
                             )
                         }
                     }
@@ -139,7 +142,7 @@ class RoomViewModel(
         _uiStateRoom.update { it.copy(customWalls = it.customWalls + SingleValueInput()) }
     }
 
-    fun updateRoomCustomWalls(id: String, newCustomWalls: String) {
+    fun updateCustomWalls(id: String, newCustomWalls: String) {
         _uiStateRoom.update {
             it.copy(customWalls = it.customWalls.map { item ->
                 if (item.id == id) item.copy(value = newCustomWalls)
@@ -174,21 +177,43 @@ class RoomViewModel(
 
 
     fun addWindow() {
-        _uiStateRoom.update { it.copy(roomName = newName) }
+        _uiStateRoom.update { it.copy(listWindows = it.listWindows + DimensionInput()) }
     }
 
-    fun removeWindow(item: ItemDimension) {
-        _uiStateRoom.update { it.copy(roomName = newName) }
+    fun removeWindow(item: DimensionInput) {
+        _uiStateRoom.update { it.copy(listWindows = it.listWindows.filterNot { it.id == item.id }) }
     }
 
-// --- Дополнительные стены ---
+    fun updateWindows(item: DimensionInput) {
+        _uiStateRoom.update { state ->
+            state.copy(listWindows = state.listWindows.map { windows ->
+                if (windows.id == item.id) {
+                    windows.copy(
+                        height = item.height,
+                        width = item.width,
+                    )
+                } else windows
+            })
+        }
+    }
+
 
     fun addCustomWall() {
-        _uiStateRoom.update { it.copy(roomName = newName) }
+        _uiStateRoom.update { it.copy(customWalls = it.customWalls + SingleValueInput()) }
     }
-
-    fun removeCustomWall(item: ItemDimension) {
-        _uiStateRoom.update { it.copy(roomName = newName) }
+    fun removeCustomWall(item: SingleValueInput) {
+        _uiStateRoom.update { it.copy(customWalls = it.customWalls.filterNot { it.id == item.id }) }
+    }
+    fun updateCustomWall(item: SingleValueInput) {
+        _uiStateRoom.update {
+            it.copy(customWalls = it.customWalls.map { wallItem ->
+                if (wallItem.id == item.id) {
+                    wallItem.copy(
+                        value = item.value
+                    )
+                } else wallItem
+            })
+        }
     }
 
     /**
@@ -196,12 +221,7 @@ class RoomViewModel(
      * Возвращает пару: объект Room и список его проемов (Openings).
      * Возвращает null, если основные данные некорректны.
      */
-    fun prepareRoomForSave(): Pair<Room, List<DimensionItem>>? {
-        val name = _roomName.value.trim()
-        val width = _roomWidth.value.toDoubleOrNull()
-        val length = _roomLength.value.toDoubleOrNull()
-        val height = _roomHeight.value.toDoubleOrNull()
-
+    fun prepareRoomForSave(): Room? {
         // 1. Валидация основных полей
         if (name.isEmpty() || width == null || width <= 0 || length == null || length <= 0 || height == null || height <= 0) {
             return null

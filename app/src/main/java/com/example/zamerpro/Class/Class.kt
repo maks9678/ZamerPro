@@ -38,7 +38,7 @@ sealed interface RoomGeometry {
     ) : RoomGeometry
 }
 data class WallItem(
-    val area: Double = 0.0,
+    val area :Double,
     )
 
 @TypeConverters(Converters::class)

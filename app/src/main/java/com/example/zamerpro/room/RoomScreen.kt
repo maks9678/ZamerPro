@@ -3,7 +3,6 @@ package com.example.zamerpro.room
 import android.app.Application
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,11 +36,6 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,22 +49,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Class.ItemDimension
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.collections.forEachIndexed
 import kotlin.collections.toTypedArray
 
-enum class TypeRoom(val displayName: String) {
-    LIVING_ROOM("Кухня-Гостиная"),
-    BEDROOM("Спальня"),
-    BATHROOM("Сан.узел"),
-    HALLWAY("Коридор"),
-
-}
 
 const val ROOM_INPUT_ROUTE = "roomInput"
 const val NEW_ROOM_RESULT_KEY = "new_room_details"
@@ -172,7 +155,7 @@ fun RoomInputScreenInternal(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp)
                 ) {
-                    items(TypeRoom.entries.toTypedArray()) { roomType ->
+                    items(BilletNameRoom.entries.toTypedArray()) { roomType ->
                         SuggestionChip(
                             onClick = { onRoomTypeSelected(roomType) },
                             label = { Text(roomType.displayName) }

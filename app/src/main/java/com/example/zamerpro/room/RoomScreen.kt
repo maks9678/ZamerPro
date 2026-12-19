@@ -1,6 +1,7 @@
 package com.example.zamerpro.room
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +48,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.zamerpro.Dao.AppDatabase
@@ -66,55 +72,73 @@ enum class TypeRoom(val displayName: String) {
 
 }
 
-enum class VariantCountingWall(val nameVariant: String) {
-    STANDARD("Стандартно"),
-    CUSTOM("Постенно")
-}
-
 const val ROOM_INPUT_ROUTE = "roomInput"
 const val NEW_ROOM_RESULT_KEY = "new_room_details"
-const val UPDATED_ROOM_RESULT_KEY = "updated_room_details"
+
+@Composable
+fun RoomInputScreen(
+    modifier: Modifier = Modifier,
+    onNavigateToHouse: () -> Unit,
+    houseId: String,
+    roomId: Int?,
+) {
+
+    val application = LocalContext.current.applicationContext as Application
+    val viewModel: RoomViewModel = viewModel(
+        factory = RoomViewModelFactory(houseId, roomId, application),
+    )
+    val roomUiState = viewModel.uiStateRoom.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    LaunchedEffect(
+        key1 = viewModel.events,
+        key2 = lifecycleOwner,
+    ) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.events.collect { event ->
+                when (event) {
+                    is RoomEvent.NavigateBackToHouse -> onNavigateToHouse()
+                    is RoomEvent.ShowError -> Toast.makeText(
+                        context,
+                        event.message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    RoomInputScreenInternal(
+        modifier = modifier,
+        roomUiState = roomUiState,
+        updateRoomName = TODO(),
+        onSafeRoomClicked = TODO(),
+        onAddWindowClicked = TODO(),
+        onAddDoorClicked = TODO(),
+        onAddCustomWallClicked = TODO(),
+    )
+}
 
 @Composable
 fun RoomInputScreenInternal(
-    modifier: Modifier = Modifier,
-    roomName: String,
-    roomHeight: String,
-    roomWidth: String,
-    roomLength: String,
-    doors: List<ItemDimension>,
-    windows: List<ItemDimension>,
-    customWalls: List<ItemDimension>,
-    onRoomNameChange: (String) -> Unit,
-    onRoomTypeSelected: (TypeRoom) -> Unit,
-    onRoomHeightChange: (String) -> Unit,
-    onRoomWidthChange: (String) -> Unit,
-    onRoomLengthChange: (String) -> Unit,
-    onAddDoor: () -> Unit,
-    onRemoveDoor: (ItemDimension) -> Unit,
-    onDoorWidthChange: (Int, String) -> Unit,
-    onDoorHeightChange: (Int, String) -> Unit,
-    onAddWindow: () -> Unit,
-    onRemoveWindow: (ItemDimension) -> Unit,
-    onWindowWidthChange: (Int, String) -> Unit,
-    onWindowHeightChange: (Int, String) -> Unit,
-    onAddCustomWall: () -> Unit,
-    onRemoveCustomWall: (ItemDimension) -> Unit,
-    onCustomWallWidthChange: (Int, String) -> Unit,
-    onCustomWallHeightChange: (Int, String) -> Unit,
-    standardOrCustomWall: VariantCountingWall,
-    updateVariantCountingWall: (VariantCountingWall) -> Unit,
-    isSaveButtonEnabled: Boolean,
-    onSaveClick: () -> Unit
+    roomUiState: RoomUiState,
+    updateRoomName: (String) -> Unit,
+
+    onSafeRoomClicked: () -> Unit,
+    onAddWindowClicked: () -> Unit,
+    onAddDoorClicked: () -> Unit,
+    onAddCustomWallClicked: () -> Unit,
+    modifier: Modifier,
 ) {
     Scaffold(
+        modifier = modifier,
         bottomBar = {
             Button(
-                onClick = onSaveClick,
+                onClick = onSafeRoomClicked,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                enabled = isSaveButtonEnabled
+                enabled = roomUiState.isEnabledButtonSafeRoom
             ) {
                 Icon(Icons.Filled.Done, contentDescription = "Сохранить комнату")
                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
@@ -123,7 +147,7 @@ fun RoomInputScreenInternal(
         }
     ) { paddingValues ->
         LazyColumn(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .background(color = MaterialTheme.colorScheme.background),
@@ -133,8 +157,8 @@ fun RoomInputScreenInternal(
         ) {
             item {
                 OutlinedTextField(
-                    value = roomName,
-                    onValueChange = onRoomNameChange,
+                    value = roomUiState.roomName,
+                    onValueChange =,
                     label = { Text("Название комнаты") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -249,16 +273,16 @@ fun RoomInputScreenInternal(
                 )
             }
             if (standardOrCustomWall == VariantCountingWall.STANDARD) {
-            item {
-                DimensionListSection(
-                    title = "Дополнительные стены", items = customWalls,
-                    onAddItem = onAddCustomWall,
-                    onRemoveItem = onRemoveCustomWall,
-                    onItemWidthChange = onCustomWallWidthChange,
-                    onItemHeightChange = onCustomWallHeightChange
-                )
+                item {
+                    DimensionListSection(
+                        title = "Дополнительные стены", items = customWalls,
+                        onAddItem = onAddCustomWall,
+                        onRemoveItem = onRemoveCustomWall,
+                        onItemWidthChange = onCustomWallWidthChange,
+                        onItemHeightChange = onCustomWallHeightChange
+                    )
+                }
             }
-        }
         }
     }
 }
@@ -268,34 +292,7 @@ fun RoomInputScreenInternal(
 fun RoomInputScreenEmptyPreview() {
     MaterialTheme {
         RoomInputScreenInternal(
-            roomName = "",
-            roomHeight = "",
-            roomWidth = "",
-            roomLength = "",
-            doors = listOf(ItemDimension()),
-            windows = listOf(ItemDimension()),
-            customWalls = listOf(ItemDimension()),
-            onRoomNameChange = {},
-            onRoomTypeSelected = {},
-            onRoomHeightChange = {},
-            onRoomWidthChange = {},
-            onRoomLengthChange = {},
-            onAddDoor = {},
-            onRemoveDoor = {},
-            onDoorWidthChange = { _, _ -> },
-            onDoorHeightChange = { _, _ -> },
-            onAddWindow = {},
-            onRemoveWindow = {},
-            onWindowWidthChange = { _, _ -> },
-            onWindowHeightChange = { _, _ -> },
-            onAddCustomWall = {},
-            onRemoveCustomWall = {},
-            onCustomWallWidthChange = { _, _ -> },
-            onCustomWallHeightChange = { _, _ -> },
-            standardOrCustomWall = VariantCountingWall.STANDARD,
-            updateVariantCountingWall = {},
-            isSaveButtonEnabled = true,
-            onSaveClick = {}
+
         )
     }
 }
@@ -352,74 +349,6 @@ class RoomViewModelFactory(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RoomInputScreen(
-    modifier: Modifier = Modifier,
-    houseId: String,
-    roomId: Int?,
-    navController: NavController,
-) {
-    val backStackEntry = remember(navController.currentBackStackEntry) {
-        navController.getBackStackEntry("$ROOM_INPUT_ROUTE/{houseId}?roomId={roomId}")
-    }
-
-    val application = LocalContext.current.applicationContext as Application
-    val viewModel: RoomViewModel = viewModel(
-        factory = RoomViewModelFactory(houseId, roomId, application),
-        viewModelStoreOwner = backStackEntry
-    )
-
-    // 1. Получаем CoroutineScope для асинхронных операций
-    val scope = rememberCoroutineScope()
-
-    val roomName by viewModel.roomName.collectAsState()
-    val roomHeight by viewModel.roomHeight.collectAsState()
-    val roomWidth by viewModel.roomWidth.collectAsState()
-    val roomLength by viewModel.roomLength.collectAsState()
-    val doors by viewModel.doors.collectAsState()
-    val windows by viewModel.windows.collectAsState()
-    val customWalls by viewModel.customWalls.collectAsState()
-    val standardOrCustomWall by viewModel.standardOrCustomWall.collectAsState()
-    RoomInputScreenInternal(
-        modifier = modifier,
-        roomName = roomName,
-        roomHeight = roomHeight,
-        roomWidth = roomWidth,
-        roomLength = roomLength,
-        doors = doors,
-        windows = windows,
-        customWalls = customWalls,
-        onRoomNameChange = viewModel::updateRoomName, // Используем ссылки на методы для краткости
-        onRoomHeightChange = viewModel::updateRoomHeight,
-        onRoomWidthChange = viewModel::updateRoomWidth,
-        onRoomLengthChange = viewModel::updateRoomLength,
-        onRoomTypeSelected = viewModel::onRoomTypeSelected,
-        onAddDoor = viewModel::addDoor,
-        onRemoveDoor = viewModel::removeDoor,
-        onDoorWidthChange = viewModel::updateDoorWidth,
-        onDoorHeightChange = viewModel::updateDoorHeight,
-        onAddWindow = viewModel::addWindow,
-        onRemoveWindow = viewModel::removeWindow,
-        onWindowWidthChange = viewModel::updateWindowWidth,
-        onWindowHeightChange = viewModel::updateWindowHeight,
-        onAddCustomWall = viewModel::addCustomWall,
-        onRemoveCustomWall = viewModel::removeCustomWall,
-        onCustomWallWidthChange = viewModel::updateCustomWallWidth,
-        onCustomWallHeightChange = viewModel::updateCustomWallHeight,
-        standardOrCustomWall = standardOrCustomWall,
-        updateVariantCountingWall = viewModel::updateVariantCountingWall,
-        isSaveButtonEnabled = true,
-        onSaveClick = {
-            scope.launch {
-                viewModel.saveRoomData()
-                withContext(Dispatchers.Main) {
-                    navController.popBackStack()
-                }
-            }
-        }
-    )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

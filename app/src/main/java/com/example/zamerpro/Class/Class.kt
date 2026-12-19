@@ -133,7 +133,7 @@ data class Room(
     val sizeArea: RoomGeometry,
     val listWindow: List<ItemDimension>,
     val listDoor: List<ItemDimension>,
-    val listCustomArea: List<ItemDimension>,
+    val listCustomArea: List<Double>,
 
     ) {
     fun countWallArea(): Double {

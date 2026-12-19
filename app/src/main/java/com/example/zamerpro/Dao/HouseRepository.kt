@@ -59,6 +59,7 @@ interface HouseRepository {
      */
     fun getRoomsForHouse(houseId: String): Flow<List<Room>>
     suspend fun getRoom(roomId: Int): Flow<Room?>
+    suspend fun safeRoom(room: Room):Result<Unit>
 }
 
 /**
@@ -109,5 +110,9 @@ class HouseRepositoryImpl(
 
     override suspend fun getRoom(roomId: Int): Flow<Room?> =
         roomDao.getRoomByIdSuspend(roomId)
+
+    override suspend fun safeRoom(room: Room): Result<Unit> {
+        return safeCall{roomDao.insertRoom(room)}
+    }
 
 }

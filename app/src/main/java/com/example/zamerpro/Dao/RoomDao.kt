@@ -33,7 +33,7 @@ interface RoomDao {
      * Возвращает ID вставленной или обновленной строки.
      */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertRoom(room: Room): Long // Изменено: возвращает Long для получения ID
+    suspend fun insertRoom(room: Room): Long// Изменено: возвращает Long для получения ID
 
     /**
      * Вставляет один проем (дверь/окно).
@@ -49,18 +49,4 @@ interface RoomDao {
     @Query("DELETE FROM openings WHERE roomId = :roomId")
     suspend fun deleteOpeningsByRoomId(roomId: Int)
 
-    @Transaction
-    suspend fun saveRoomWithOpenings(room: Room, dimensionItems: List<DimensionItem>) {
-        // 1. Вставляем комнату и получаем ее реальный ID (новый или существующий)
-        val savedRoomId = insertRoom(room)
-
-        // 2. Сначала удаляем все старые проемы для этой комнаты
-        // Это гарантирует, что не останется "мусора" от предыдущего сохранения.
-        deleteOpeningsByRoomId(savedRoomId.toInt())
-
-        // 3. Вставляем новый список проемов, присвоив им правильный roomId
-        dimensionItems.forEach { opening ->
-            insertOpening(opening.copy(roomId = savedRoomId.toInt()))
-        }
-    }
 }

@@ -28,28 +28,37 @@ data class RoomUiState(
     val listDoor: List<DimensionInput> = emptyList(),
     val listCustomArea: List<SingleValueInput> = emptyList(),
     val isLoading: Boolean = false,
-    val isEnabledButtonSafeRoom:Boolean = false,
 
     )
+{
+    val isSaveEnabled: Boolean get() = roomName.isNotBlank() && !isLoading
+}
 
-sealed interface RoomAction{
-    data object SaveClicked:RoomAction
-    data object AddWindow: RoomAction
-    data object AddDoor: RoomAction
-    data object AddCustomArea: RoomAction
+sealed interface RoomAction {
+    data object SaveClicked : RoomAction
+    data object AddCustomWall : RoomAction
+    data object AddWindow : RoomAction
+    data object AddDoor : RoomAction
+    data object AddCustomArea : RoomAction
 
-    data class BilletNameRoomChanged( val name: BilletNameRoom): RoomAction
-    data class VariantCountingWallChanged(val variant:VariantCountingWall): RoomAction
+    data class BilletNameRoomChanged(val name: BilletNameRoom) : RoomAction
+    data class VariantCountingWallChanged(val variant: VariantCountingWall) : RoomAction
 
-    data class RoomNameChanged(val name:String): RoomAction
-    data class RoomWightChanged(val wight:String): RoomAction
-    data class RoomHeightChanged(val height: String): RoomAction
-    data class RoomLengthChanged(val length: String): RoomAction
-    data class RoomCustomWallChanged(val wall: String): RoomAction
+    data class RoomNameChanged(val name: String) : RoomAction
+    data class RoomWightChanged(val wight: String) : RoomAction
+    data class RoomHeightChanged(val height: String) : RoomAction
+    data class RoomLengthChanged(val length: String) : RoomAction
 
-    data class RemoveDoor(val id:String): RoomAction
-    data class RemoveWindow(val id:String): RoomAction
-    data class RemoveCustomArea(val id:String): RoomAction
+    data class RoomCustomWallChanged(val id: String, val wall: String) : RoomAction
+    data class RoomCustomAreaChanged(val id: String, val newCustomWalls: String) : RoomAction
+    data class RoomDoorChanged(val item: DimensionInput) : RoomAction
+    data class RoomWindowChanged(val item: DimensionInput) : RoomAction
+
+
+    data class RemoveCustomWall(val id: String) : RoomAction
+    data class RemoveDoor(val id: String) : RoomAction
+    data class RemoveWindow(val id: String) : RoomAction
+    data class RemoveCustomArea(val id: String) : RoomAction
 
 
 }
@@ -66,6 +75,7 @@ enum class VariantCountingWall(val nameVariant: String) {
     STANDARD("Стандартно"),
     CUSTOM("Постенно")
 }
+
 data class DimensionInput(
     val id: String = UUID.randomUUID().toString(),
     val width: String = "",
@@ -96,28 +106,50 @@ class RoomViewModel(
     private val _events = Channel<RoomEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    fun onAction(action:RoomAction){
-        when(action){
-
+    fun onAction(action: RoomAction) {
+        when (action) {
 
             RoomAction.SaveClicked -> saveRoomData()
-            RoomAction.AddCustomArea ->
-            RoomAction.AddDoor -> TODO()
-            RoomAction.AddWindow -> updateWindows(action)
+            RoomAction.AddCustomArea -> addCustomArea()
+            RoomAction.AddDoor -> addDoor()
+            RoomAction.AddWindow -> addWindow()
+            RoomAction.AddCustomWall -> addCustomWall()
 
             is RoomAction.RemoveDoor -> removeDoor(action.id)
-            is RoomAction.RemoveCustomArea -> removeCustomWall(action.id)
+            is RoomAction.RemoveCustomArea -> removeCustomArea(action.id)
             is RoomAction.RemoveWindow -> removeWindow(action.id)
+            is RoomAction.RemoveCustomWall -> removeCustomWall(action.id)
 
             is RoomAction.RoomNameChanged -> updateRoomName(action.name)
             is RoomAction.RoomHeightChanged -> updateRoomHeight(action.height)
             is RoomAction.RoomLengthChanged -> updateRoomLength(action.length)
             is RoomAction.RoomWightChanged -> updateRoomWidth(action.wight)
-            RoomAction.AddDoor -> TODO()
-            is RoomAction.BilletNameRoomChanged -> TODO()
-            is RoomAction.VariantCountingWallChanged -> TODO()
+
+            is RoomAction.BilletNameRoomChanged -> clickBilletNameRoom(action.name)
+            is RoomAction.RoomCustomWallChanged -> updateCustomWall(
+                SingleValueInput(action.id, action.wall)
+            )
+            is RoomAction.RoomCustomAreaChanged -> updateCustomArea(action.id, action.newCustomWalls)
+            is RoomAction.RoomDoorChanged -> updateDoor(
+                DimensionInput(
+                    action.item.id,
+                    action.item.width,
+                    action.item.height
+                )
+            )
+            is RoomAction.RoomWindowChanged -> updateWindows(
+                DimensionInput(
+                    action.item.id,
+                    action.item.width,
+                    action.item.height
+                )
+            )
+            is RoomAction.VariantCountingWallChanged -> updateVariantCountingWall(action.variant)
+
+
         }
     }
+
     init {
         if (currentRoomId != null) {
             _uiStateRoom.update { it.copy(isLoading = true) }
@@ -171,6 +203,13 @@ class RoomViewModel(
         }
     }
 
+    private fun updateVariantCountingWall(variant: VariantCountingWall){
+        _uiStateRoom.update{it.copy(variantCountingWall = variant )}
+    }
+    private fun clickBilletNameRoom(name: BilletNameRoom) {
+        _uiStateRoom.update { it.copy(roomName = name.displayName) }
+    }
+
 
     private fun updateRoomName(newName: String) {
         _uiStateRoom.update { it.copy(roomName = newName) }
@@ -188,19 +227,22 @@ class RoomViewModel(
         _uiStateRoom.update { it.copy(length = newLength) }
     }
 
+    private fun addCustomArea() {
+        _uiStateRoom.update { it.copy(listCustomArea = it.listCustomArea + SingleValueInput()) }
+    }
 
-    private fun updateCustomWalls(id: String, newCustomWalls: String) {
+    private fun updateCustomArea(id: String, newCustomWalls: String) {
         _uiStateRoom.update {
-            it.copy(customWalls = it.customWalls.map { item ->
+            it.copy(listCustomArea = it.listCustomArea.map { item ->
                 if (item.id == id) item.copy(value = newCustomWalls)
                 else item
             })
         }
     }
-
-    private fun removeCustomWall(id: String) {
-        _uiStateRoom.update { it.copy(customWalls = it.customWalls.filterNot { it.id == id }) }
+    private fun removeCustomArea(idCustomArea: String) {
+        _uiStateRoom.update { it.copy(listCustomArea = it.listCustomArea.filterNot { it.id == idCustomArea }) }
     }
+
 
 
     private fun updateDoor(newDoor: DimensionInput) {
@@ -215,13 +257,21 @@ class RoomViewModel(
         }
     }
 
-    private fun removeDoor(item: DimensionInput) {
-        _uiStateRoom.update { it -> it.copy(listDoor = it.listDoor.filterNot { it.id == item.id }) }
+    private fun addDoor() {
+        _uiStateRoom.update { it.copy(listDoor = it.listDoor + DimensionInput()) }
+    }
+
+    private fun removeDoor(idDoor: String) {
+        _uiStateRoom.update { it -> it.copy(listDoor = it.listDoor.filterNot { it.id == idDoor }) }
     }
 
 
-    private fun removeWindow(item: DimensionInput) {
-        _uiStateRoom.update { it.copy(listWindows = it.listWindows.filterNot { it.id == item.id }) }
+    private fun removeWindow(idWindows: String) {
+        _uiStateRoom.update { it.copy(listWindows = it.listWindows.filterNot { it.id == idWindows }) }
+    }
+
+    private fun addWindow() {
+        _uiStateRoom.update { it.copy(listWindows = it.listWindows + DimensionInput()) }
     }
 
     private fun updateWindows(item: DimensionInput) {
@@ -238,8 +288,11 @@ class RoomViewModel(
     }
 
 
-    private fun removeCustomWall(item: SingleValueInput) {
-        _uiStateRoom.update { it.copy(customWalls = it.customWalls.filterNot { it.id == item.id }) }
+    private fun removeCustomWall(idCustomWall: String) {
+        _uiStateRoom.update { it.copy(customWalls = it.customWalls.filterNot { it.id == idCustomWall }) }
+    }
+    private fun addCustomWall() {
+        _uiStateRoom.update { it.copy(customWalls = it.customWalls + SingleValueInput()) }
     }
 
     private fun updateCustomWall(item: SingleValueInput) {
@@ -255,9 +308,7 @@ class RoomViewModel(
     }
 
     /**
-     * Собирает все данные, рассчитывает параметры и готовит объекты для сохранения в БД.
-     * Возвращает пару: объект Room и список его проемов (Openings).
-     * Возвращает null, если основные данные некорректны.
+     * Проверяет валидность данных перед конвретацией в класс Room
      */
     private fun String.toPositiveDoubleOrNull(): Double? {
         return this.trim()
@@ -266,6 +317,11 @@ class RoomViewModel(
             ?.takeIf { it > 0.0 }
     }
 
+    /**
+     * Собирает все данные, рассчитывает параметры и готовит объекты для сохранения в БД.
+     * Возвращает пару: объект Room и список его проемов (Openings).
+     * Возвращает null, если основные данные некорректны.
+     */
     private fun prepareRoomForSave(): Room? {
         return uiStateRoom.value.run {
             val validName = roomName.trim().takeIf { it.isNotEmpty() } ?: run {
@@ -330,7 +386,6 @@ class RoomViewModel(
                     return null
                 }
             }
-
             Room(
                 id = currentRoomId ?: 0,
                 houseId = houseId,
@@ -340,6 +395,7 @@ class RoomViewModel(
                 listDoor = validDoors,
                 listCustomArea = validCustomAreas
             )
+
         }
     }
 

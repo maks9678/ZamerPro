@@ -53,7 +53,7 @@ import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Class.ItemDimension
 import kotlin.collections.forEachIndexed
 import kotlin.collections.toTypedArray
-
+import androidx.compose.runtime.getValue
 
 const val ROOM_INPUT_ROUTE = "roomInput"
 const val NEW_ROOM_RESULT_KEY = "new_room_details"
@@ -70,7 +70,7 @@ fun RoomInputScreen(
     val viewModel: RoomViewModel = viewModel(
         factory = RoomViewModelFactory(houseId, roomId, application),
     )
-    val roomUiState = viewModel.uiStateRoom.collectAsStateWithLifecycle()
+    val roomUiState by  viewModel.uiStateRoom.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     LaunchedEffect(
@@ -94,23 +94,15 @@ fun RoomInputScreen(
     RoomInputScreenInternal(
         modifier = modifier,
         roomUiState = roomUiState,
-        updateRoomName = TODO(),
-        onSafeRoomClicked = TODO(),
-        onAddWindowClicked = TODO(),
-        onAddDoorClicked = TODO(),
-        onAddCustomWallClicked = TODO(),
-    )
+        onAction = viewModel::onAction,
+
+        )
 }
 
 @Composable
 fun RoomInputScreenInternal(
     roomUiState: RoomUiState,
-    updateRoomName: (String) -> Unit,
-
-    onSafeRoomClicked: () -> Unit,
-    onAddWindowClicked: () -> Unit,
-    onAddDoorClicked: () -> Unit,
-    onAddCustomWallClicked: () -> Unit,
+    onAction: (action: RoomAction) -> Unit,
     modifier: Modifier,
 ) {
     Scaffold(
@@ -356,11 +348,10 @@ fun DimensionTextField(
 @Composable
 fun DimensionListSection(
     title: String,
-    items: List<ItemDimension>, // Теперь просто List, т.к. управление через ViewModel
+    items: List<DimensionInput>, // Теперь просто List, т.к. управление через ViewModel
     onAddItem: () -> Unit,
-    onRemoveItem: (ItemDimension) -> Unit, // Изменено для передачи всего объекта
-    onItemWidthChange: (Int, String) -> Unit, // Новые колбэки
-    onItemHeightChange: (Int, String) -> Unit  // Новые колбэки
+    onRemoveItem: (String) -> Unit, // Изменено для передачи всего объекта
+    onItemChange: (DimensionInput) -> Unit,  // Новые колбэки
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(0.95f),
@@ -386,7 +377,7 @@ fun DimensionListSection(
                         label = "Ширина (м)",
                         value = item.width,
                         onValueChange = { newWidth ->
-                            onItemWidthChange(index, newWidth)
+                            onItemChange()
                         },
                         modifier = Modifier.weight(1f),
                         isError = item.width.isNotBlank() && item.width.toDoubleOrNull() == null

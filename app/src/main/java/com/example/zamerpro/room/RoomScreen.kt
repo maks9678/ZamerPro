@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CardElevation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +55,8 @@ import com.example.zamerpro.Class.ItemDimension
 import kotlin.collections.forEachIndexed
 import kotlin.collections.toTypedArray
 import androidx.compose.runtime.getValue
+import com.example.zamerpro.Dao.HouseRepositoryImpl
+import com.example.zamerpro.R
 
 const val ROOM_INPUT_ROUTE = "roomInput"
 const val NEW_ROOM_RESULT_KEY = "new_room_details"
@@ -70,7 +73,7 @@ fun RoomInputScreen(
     val viewModel: RoomViewModel = viewModel(
         factory = RoomViewModelFactory(houseId, roomId, application),
     )
-    val roomUiState by  viewModel.uiStateRoom.collectAsStateWithLifecycle()
+    val roomUiState by viewModel.uiStateRoom.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     LaunchedEffect(
@@ -109,11 +112,11 @@ fun RoomInputScreenInternal(
         modifier = modifier,
         bottomBar = {
             Button(
-                onClick = onSafeRoomClicked,
+                onClick = { onAction(RoomAction.SaveClicked) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                enabled = roomUiState.isEnabledButtonSafeRoom
+                enabled = roomUiState.isSaveEnabled
             ) {
                 Icon(Icons.Filled.Done, contentDescription = "Сохранить комнату")
                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
@@ -133,11 +136,11 @@ fun RoomInputScreenInternal(
             item {
                 OutlinedTextField(
                     value = roomUiState.roomName,
-                    onValueChange =,
+                    onValueChange = { onAction(RoomAction.RoomNameChanged(it)) },
                     label = { Text("Название комнаты") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    isError = roomName.isBlank()
+                    isError = roomUiState.roomName.isBlank()
                 )
             }
             item {
@@ -149,7 +152,7 @@ fun RoomInputScreenInternal(
                 ) {
                     items(BilletNameRoom.entries.toTypedArray()) { roomType ->
                         SuggestionChip(
-                            onClick = { onRoomTypeSelected(roomType) },
+                            onClick = { onAction(RoomAction.BilletNameRoomChanged(roomType)) },
                             label = { Text(roomType.displayName) }
                         )
                     }
@@ -180,48 +183,57 @@ fun RoomInputScreenInternal(
                                 )
                                 {
                                     RadioButton(
-                                        selected = standardOrCustomWall == variant,
-                                        onClick = { updateVariantCountingWall(variant) }
+                                        selected = roomUiState.variantCountingWall == variant,
+                                        onClick = {
+                                            onAction(
+                                                RoomAction.VariantCountingWallChanged(
+                                                    variant
+                                                )
+                                            )
+                                        }
                                     )
-                                    Text(text = "${variant.nameVariant}")
+                                    Text(text = variant.nameVariant)
                                 }
                             }
                         }
-                        if (standardOrCustomWall == VariantCountingWall.STANDARD) {
+                        if (roomUiState.variantCountingWall == VariantCountingWall.STANDARD) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 DimensionTextField(
-                                    label = "Длина (м)",
-                                    value = roomLength,
+                                    label = "Ширина (м)",
+                                    value = roomUiState.width,
                                     modifier = Modifier.weight(1f),
-                                    onValueChange = onRoomLengthChange, // Используем коллбэк
-                                    isError = roomLength.toDoubleOrNull() == null && roomLength.isNotBlank()
+                                    onValueChange = { onAction(RoomAction.RoomWightChanged(it)) }, // Используем коллбэк
+                                    isError = roomUiState.width.replace(",", ".")
+                                        .toDoubleOrNull() == null && roomUiState.width.isNotBlank()
                                 )
                                 DimensionTextField(
-                                    label = "Ширина (м)",
-                                    value = roomWidth,
+                                    label = "Длина (м)",
+                                    value = roomUiState.length,
                                     modifier = Modifier.weight(1f),
-                                    onValueChange = onRoomWidthChange, // Используем коллбэк
-                                    isError = roomWidth.toDoubleOrNull() == null && roomWidth.isNotBlank()
+                                    onValueChange = { onAction(RoomAction.RoomLengthChanged(it)) },
+                                    isError = roomUiState.length.replace(",", ".")
+                                        .toDoubleOrNull() == null && roomUiState.height.isNotBlank()
                                 )
                                 DimensionTextField(
                                     label = "Высота (м)",
-                                    value = roomHeight,
+                                    value = roomUiState.height,
                                     modifier = Modifier.weight(1f),
-                                    onValueChange = onRoomHeightChange,
-                                    isError = roomHeight.toDoubleOrNull() == null && roomHeight.isNotBlank()
+                                    onValueChange = { onAction(RoomAction.RoomHeightChanged(it)) }, // Используем коллбэк
+                                    isError = roomUiState.height.replace(",", ".")
+                                        .toDoubleOrNull() == null && roomUiState.height.isNotBlank()
                                 )
                             }
                         } else {
-                            DimensionListSection(
-                                title = "Размер стены", items = customWalls,
-                                onAddItem = onAddCustomWall,
-                                onRemoveItem = onRemoveCustomWall,
-                                onItemWidthChange = onCustomWallWidthChange,
-                                onItemHeightChange = onCustomWallHeightChange
+                            SingleValueSection(
+                                title = "Размер стены",
+                                items = roomUiState.customWalls,
+                                onAddItem = { onAction(RoomAction.AddCustomWall) },
+                                onRemoveItem = { onAction(RoomAction.RemoveCustomWall(it)) },
+                                onItemChange = { onAction(RoomAction.RoomCustomWallChanged(it)) }
                             )
                         }
                     }
@@ -231,32 +243,28 @@ fun RoomInputScreenInternal(
 
             item {
                 DimensionListSection(
-                    title = "Размеры дверей", items = doors,
-                    onAddItem = onAddDoor,
-                    onRemoveItem = onRemoveDoor,
-                    onItemWidthChange = onDoorWidthChange,
-                    onItemHeightChange = onDoorHeightChange
+                    title = "Размеры дверей", items = roomUiState.listDoor,
+                    onAddItem = { onAction(RoomAction.AddDoor) },
+                    onRemoveItem = { onAction(RoomAction.RemoveDoor(it)) },
+                    onItemChange = { onAction(RoomAction.RoomDoorChanged(it)) }
                 )
             }
             item {
                 DimensionListSection(
-                    title = "Размеры окон", items = windows,
-                    onAddItem = onAddWindow,
-                    onRemoveItem = onRemoveWindow,
-                    onItemWidthChange = onWindowWidthChange,
-                    onItemHeightChange = onWindowHeightChange
+                    title = "Размеры окон", items = roomUiState.listWindows,
+                    onAddItem = { onAction(RoomAction.AddWindow) },
+                    onRemoveItem = { onAction(RoomAction.RemoveWindow(it)) },
+                    onItemChange = { onAction(RoomAction.RoomWindowChanged(it)) }
                 )
             }
-            if (standardOrCustomWall == VariantCountingWall.STANDARD) {
-                item {
-                    DimensionListSection(
-                        title = "Дополнительные стены", items = customWalls,
-                        onAddItem = onAddCustomWall,
-                        onRemoveItem = onRemoveCustomWall,
-                        onItemWidthChange = onCustomWallWidthChange,
-                        onItemHeightChange = onCustomWallHeightChange
-                    )
-                }
+            item {
+                SingleValueSection(
+                    title = "Дополнительные стены",
+                    items = roomUiState.listCustomArea,
+                    onAddItem = { onAction(RoomAction.AddCustomArea) },
+                    onRemoveItem = { onAction(RoomAction.RemoveCustomArea(it)) },
+                    onItemChange = { onAction(RoomAction.RoomCustomAreaChanged(it.id, it.value)) }
+                )
             }
         }
     }
@@ -267,7 +275,20 @@ fun RoomInputScreenInternal(
 fun RoomInputScreenEmptyPreview() {
     MaterialTheme {
         RoomInputScreenInternal(
-
+            roomUiState = RoomUiState(
+                roomName = "Котельная",
+                height = "123.3",
+                width = "23",
+                length = "12",
+                customWalls = listOf(SingleValueInput(value = "235.67")),
+                variantCountingWall = VariantCountingWall.STANDARD,
+                listWindows = listOf(DimensionInput(width = "234.2", height = "21.3")),
+                listDoor = listOf(DimensionInput(width = "234.2", height = "21.3")),
+                listCustomArea = listOf(SingleValueInput(value = "235.67")),
+                isLoading = false
+            ),
+            onAction = {},
+            modifier = Modifier
         )
     }
 }
@@ -277,34 +298,9 @@ fun RoomInputScreenEmptyPreview() {
 fun RoomInputScreenWithDataPreview() {
     MaterialTheme {
         RoomInputScreenInternal(
-            roomName = "Гостиная (Превью)",
-            roomHeight = "2.75",
-            roomWidth = "4.8",
-            roomLength = "5.2",
-            doors = listOf(ItemDimension(width = "0.8", height = "2.0")),
-            windows = listOf(ItemDimension(width = "1.2", height = "1.5")),
-            customWalls = emptyList(),
-            onRoomNameChange = {},
-            onRoomHeightChange = {},
-            onRoomWidthChange = {},
-            onRoomLengthChange = {},
-            onRoomTypeSelected = {},
-            onAddDoor = {},
-            onRemoveDoor = {},
-            onDoorWidthChange = { _, _ -> },
-            onDoorHeightChange = { _, _ -> },
-            onAddWindow = {},
-            onRemoveWindow = {},
-            onWindowWidthChange = { _, _ -> },
-            onWindowHeightChange = { _, _ -> },
-            onAddCustomWall = {},
-            onRemoveCustomWall = {},
-            onCustomWallWidthChange = { _, _ -> },
-            onCustomWallHeightChange = { _, _ -> },
-            standardOrCustomWall = VariantCountingWall.STANDARD,
-            updateVariantCountingWall = {},
-            isSaveButtonEnabled = true,
-            onSaveClick = {}
+            roomUiState = RoomUiState(),
+            onAction = { },
+            modifier = Modifier
         )
     }
 }
@@ -317,15 +313,17 @@ class RoomViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(RoomViewModel::class.java)) {
             val db = AppDatabase.getDatabase(application)
+            val repository = HouseRepositoryImpl(
+                db.houseDao(), db.roomDao()
+            )
             @Suppress("UNCHECKED_CAST")
-            return RoomViewModel(houseId, roomId, db) as T
+            return RoomViewModel(houseId, roomId, repository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DimensionTextField(
     label: String,
@@ -346,12 +344,58 @@ fun DimensionTextField(
 }
 
 @Composable
+fun SingleValueSection(
+    title: String,
+    items: List<SingleValueInput>,
+    onAddItem: () -> Unit,
+    onRemoveItem: (String) -> Unit,
+    onItemChange: (SingleValueInput) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(0.95f),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+
+        Column(
+            modifier = Modifier.padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items.forEach { item ->
+                Row {
+                    Text(text = title)
+                    DimensionTextField(
+                        label = "Значение",
+                        value = item.value,
+                        onValueChange = { newValue ->
+                            onItemChange(item.copy(value = newValue))
+                        }
+                    )
+                    Button(onClick = { onRemoveItem(item.id) }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "удалить $title"
+                        )
+                    }
+
+                }
+                IconButton(onClick = onAddItem) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "добавить $title"
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun DimensionListSection(
     title: String,
-    items: List<DimensionInput>, // Теперь просто List, т.к. управление через ViewModel
+    items: List<DimensionInput>,
     onAddItem: () -> Unit,
-    onRemoveItem: (String) -> Unit, // Изменено для передачи всего объекта
-    onItemChange: (DimensionInput) -> Unit,  // Новые колбэки
+    onRemoveItem: (String) -> Unit,
+    onItemChange: (DimensionInput) -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(0.95f),
@@ -377,7 +421,7 @@ fun DimensionListSection(
                         label = "Ширина (м)",
                         value = item.width,
                         onValueChange = { newWidth ->
-                            onItemChange()
+                            onItemChange(item.copy(width = newWidth))
                         },
                         modifier = Modifier.weight(1f),
                         isError = item.width.isNotBlank() && item.width.toDoubleOrNull() == null
@@ -386,12 +430,12 @@ fun DimensionListSection(
                         label = "Высота (м)",
                         value = item.height,
                         onValueChange = { newHeight ->
-                            onItemHeightChange(index, newHeight)
+                            onItemChange(item.copy(height = newHeight))
                         },
                         modifier = Modifier.weight(1f),
                         isError = item.height.isNotBlank() && item.height.toDoubleOrNull() == null
                     )
-                    IconButton(onClick = { onRemoveItem(item) }) { // Передаем объект для удаления
+                    IconButton(onClick = { onRemoveItem(item.id) }) { // Передаем объект для удаления
                         Icon(Icons.Filled.Delete, contentDescription = "Удалить")
                     }
                 }

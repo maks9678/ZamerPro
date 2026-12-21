@@ -105,7 +105,7 @@ class HouseRepositoryImpl(
     override fun getHouseWithRooms(houseId: String): Flow<HouseWithRooms?> =
         homeDao.getHouseWithRooms(houseId)
 
-    override fun getRoomsForHouse(houseId: String): Flow<List<Room>> =
+    override suspend fun getRoomsForHouse(houseId: String): Flow<List<Room>> =
         roomDao.getRoomsForHouseFlow(houseId)
 
     override suspend fun getRoom(roomId: Int): Flow<Room?> =

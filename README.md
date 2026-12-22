@@ -42,7 +42,7 @@ DAO + Room  ── House, Room, Opening, Material, Work
 Поток объекта:
 1. Список домов → выбранный дом.
 2. Вложенный `NavHost`: комнаты, материалы, смета.
-3. Экран комнаты сохраняет `Room` + `Opening` атомарно и пересчитывает `totalWallArea`, `totalWindowMetre`, `totalQuantityWindows`.
+3. Экран комнаты сохраняет `Room` + `DimensionItem` атомарно и пересчитывает `totalWallArea`, `totalWindowMetre`, `totalQuantityWindows`.
 4. Материалы и работы читают эти итоги и считают расход / стоимость.
 Обработка ошибок на уровне репозитория: `Result` (`Success` / `Error` / `Loading`) и `safeCall`.
 ---

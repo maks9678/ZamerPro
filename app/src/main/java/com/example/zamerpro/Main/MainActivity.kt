@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
 
                             if (houseId != null) {
                                 RoomInputScreen(
-                                    navController = rootNavController, // Используем главный контроллер
+                                    onNavigateToHouse = {rootNavController.popBackStack()},
                                     houseId = houseId,
                                     roomId = if (roomId == -1) null else roomId,
                                 )

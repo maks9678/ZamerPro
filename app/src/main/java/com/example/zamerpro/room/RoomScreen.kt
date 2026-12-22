@@ -266,6 +266,15 @@ fun RoomInputScreenInternal(
                     onItemChange = { onAction(RoomAction.RoomCustomAreaChanged(it.id, it.value)) }
                 )
             }
+            item {
+                SingleValueSection(
+                    title = "Дополнительный метраж",
+                    items = roomUiState.listCustomFootage,
+                    onAddItem = { onAction(RoomAction.AddCustomFootage) },
+                    onRemoveItem = { onAction(RoomAction.RemoveCustomFootage(it)) },
+                    onItemChange = { onAction(RoomAction.RoomCustomFootageChanged(it.id, it.value)) }
+                )
+            }
         }
     }
 }
@@ -360,9 +369,10 @@ fun SingleValueSection(
             modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Text(text = title)
             items.forEach { item ->
                 Row {
-                    Text(text = title)
+
                     DimensionTextField(
                         label = "Значение",
                         value = item.value,
@@ -378,12 +388,13 @@ fun SingleValueSection(
                     }
 
                 }
-                IconButton(onClick = onAddItem) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "добавить $title"
-                    )
-                }
+
+            }
+            IconButton(onClick = onAddItem) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "добавить $title"
+                )
             }
         }
     }

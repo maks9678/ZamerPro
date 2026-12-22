@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.Flow
 interface RoomDao {
     // --- Существующие методы ---
     @Query("SELECT * FROM rooms WHERE houseId = :houseId")
-    suspend fun getRoomsForHouseFlow(houseId: String): Flow<List<Room>>
+    fun getRoomsForHouseFlow(houseId: String): Flow<List<Room>>
 
     @Update
     suspend fun updateRoom(room: Room)
 
     @Query("SELECT * FROM rooms WHERE id = :roomId")
-    suspend fun getRoomByIdSuspend(roomId: Int): Flow<Room?>
+     fun getRoomByIdSuspend(roomId: Int): Flow<Room?>
 
     @Query("SELECT * FROM rooms WHERE houseId = :houseId")
     suspend fun getRoomsForHouseSuspend(houseId: String): List<Room>

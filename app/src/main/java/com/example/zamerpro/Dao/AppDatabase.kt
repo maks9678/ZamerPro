@@ -11,7 +11,7 @@ import com.example.zamerpro.Class.DimensionItem
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.Work
 
-@Database(entities = [House::class, Room::class, DimensionItem::class, Material::class, Work::class], version = 20, exportSchema = false)
+@Database(entities = [House::class, Room::class, DimensionItem::class, Material::class, Work::class], version = 21, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun houseDao(): HomeDao

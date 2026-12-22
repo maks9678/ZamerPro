@@ -96,10 +96,10 @@ fun HouseDetailsScreen(
                 // Передаем rootNavController для перехода на экран создания комнаты
                 HouseScreen(
                     onNavigateToRoom = {roomId ->
-                        detailsNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=$roomId")
+                        rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=$roomId")
                     },
                     onNavigateToNewRoom = {
-                        detailsNavController.navigate("$NEW_ROOM_RESULT_KEY/$houseId")
+                        rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId")
                     },
                     houseId = houseId,
                 )

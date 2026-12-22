@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.Class.ItemDimension
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.RoomGeometry
-import com.example.zamerpro.Class.WallItem
 import com.example.zamerpro.Dao.HouseRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +26,7 @@ data class RoomUiState(
     val listWindows: List<DimensionInput> = emptyList(),
     val listDoor: List<DimensionInput> = emptyList(),
     val listCustomArea: List<SingleValueInput> = emptyList(),
+    val listCustomFootage:List<SingleValueInput> = emptyList(),
     val isLoading: Boolean = false,
 
     ) {
@@ -39,6 +39,7 @@ sealed interface RoomAction {
     data object AddWindow : RoomAction
     data object AddDoor : RoomAction
     data object AddCustomArea : RoomAction
+    data object AddCustomFootage: RoomAction
 
     data class BilletNameRoomChanged(val name: BilletNameRoom) : RoomAction
     data class VariantCountingWallChanged(val variant: VariantCountingWall) : RoomAction
@@ -52,13 +53,13 @@ sealed interface RoomAction {
     data class RoomCustomAreaChanged(val id: String, val newCustomWalls: String) : RoomAction
     data class RoomDoorChanged(val item: DimensionInput) : RoomAction
     data class RoomWindowChanged(val item: DimensionInput) : RoomAction
-
+    data class RoomCustomFootageChanged(val id: String, val newCustomWalls: String): RoomAction
 
     data class RemoveCustomWall(val id: String) : RoomAction
     data class RemoveDoor(val id: String) : RoomAction
     data class RemoveWindow(val id: String) : RoomAction
     data class RemoveCustomArea(val id: String) : RoomAction
-
+    data class RemoveCustomFootage(val id:String): RoomAction
 
 }
 
@@ -113,11 +114,13 @@ class RoomViewModel(
             RoomAction.AddDoor -> addDoor()
             RoomAction.AddWindow -> addWindow()
             RoomAction.AddCustomWall -> addCustomWall()
+            RoomAction.AddCustomFootage -> addCustomFootage()
 
             is RoomAction.RemoveDoor -> removeDoor(action.id)
             is RoomAction.RemoveCustomArea -> removeCustomArea(action.id)
             is RoomAction.RemoveWindow -> removeWindow(action.id)
             is RoomAction.RemoveCustomWall -> removeCustomWall(action.id)
+            is RoomAction.RemoveCustomFootage -> removeCustomFootage(action.id)
 
             is RoomAction.RoomNameChanged -> updateRoomName(action.name)
             is RoomAction.RoomHeightChanged -> updateRoomHeight(action.height)
@@ -133,6 +136,7 @@ class RoomViewModel(
                 action.id,
                 action.newCustomWalls
             )
+            is RoomAction.RoomCustomFootageChanged -> updateCustomFootage(action.id,action.newCustomWalls)
 
             is RoomAction.RoomDoorChanged -> updateDoor(
                 DimensionInput(
@@ -151,6 +155,7 @@ class RoomViewModel(
             )
 
             is RoomAction.VariantCountingWallChanged -> updateVariantCountingWall(action.variant)
+
 
 
         }
@@ -198,7 +203,7 @@ class RoomViewModel(
                             it.copy(
                                 variantCountingWall = VariantCountingWall.CUSTOM,
                                 customWalls = geo.walls.map { item ->
-                                    SingleValueInput(value = item.area.toString())
+                                    SingleValueInput(value = item.toString())
                                 },
                             )
                         }
@@ -238,10 +243,10 @@ class RoomViewModel(
         _uiStateRoom.update { it.copy(listCustomArea = it.listCustomArea + SingleValueInput()) }
     }
 
-    private fun updateCustomArea(id: String, newCustomWalls: String) {
+    private fun updateCustomArea(id: String, newCustomArea: String) {
         _uiStateRoom.update {
             it.copy(listCustomArea = it.listCustomArea.map { item ->
-                if (item.id == id) item.copy(value = newCustomWalls)
+                if (item.id == id) item.copy(value = newCustomArea)
                 else item
             })
         }
@@ -249,6 +254,22 @@ class RoomViewModel(
 
     private fun removeCustomArea(idCustomArea: String) {
         _uiStateRoom.update { it.copy(listCustomArea = it.listCustomArea.filterNot { it.id == idCustomArea }) }
+    }
+    private fun addCustomFootage() {
+        _uiStateRoom.update { it.copy(listCustomFootage = it.listCustomFootage + SingleValueInput()) }
+    }
+
+    private fun updateCustomFootage(id: String, newCustomFootage: String) {
+        _uiStateRoom.update {
+            it.copy(listCustomFootage = it.listCustomFootage.map { item ->
+                if (item.id == id) item.copy(value = newCustomFootage)
+                else item
+            })
+        }
+    }
+
+    private fun removeCustomFootage(idCustomFootage: String) {
+        _uiStateRoom.update { it.copy(listCustomFootage = it.listCustomFootage.filterNot { it.id == idCustomFootage }) }
     }
 
 
@@ -359,7 +380,7 @@ class RoomViewModel(
                             _events.trySend(RoomEvent.ShowError("Укажитье корректную длину стены №${index + 1}"))
                             return null
                         }
-                        WallItem(value)
+                        value
                     }
                     RoomGeometry.CustomWalls(walls = walls)
                 }
@@ -394,6 +415,12 @@ class RoomViewModel(
                     return null
                 }
             }
+            val validCustomFootage = listCustomFootage.mapIndexed{index,footage->
+                footage.value.toPositiveDoubleOrNull() ?: run{
+                    _events.trySend(RoomEvent.ShowError("Неверно указан доп. метраж №${index+1}"))
+                    return null
+                }
+            }
             Room(
                 id = currentRoomId ?: 0,
                 houseId = houseId,
@@ -401,7 +428,8 @@ class RoomViewModel(
                 sizeArea = roomGeometry,
                 listWindow = validWindows,
                 listDoor = validDoors,
-                listCustomArea = validCustomAreas
+                listCustomArea = validCustomAreas,
+                listCustomFootage = validCustomFootage,
             )
 
         }

@@ -17,15 +17,16 @@ import java.util.UUID
 
 data class Supplies(
     //расходники
-    @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val price: Int,
 )
 
 @Serializable
+@TypeConverters(Converters::class)
 sealed interface RoomGeometry {
     @Serializable
+    @TypeConverters(Converters::class)
     data class Rectangular(
         val width: Double = 0.0,
         val length: Double = 0.0,
@@ -33,21 +34,19 @@ sealed interface RoomGeometry {
     ) : RoomGeometry
 
     @Serializable
+    @TypeConverters(Converters::class)
     data class CustomWalls(
-        val walls: List<WallItem> = emptyList()
+        val walls: List<Double> = emptyList()
     ) : RoomGeometry
 }
-data class WallItem(
-    val area :Double,
-    )
+
 
 @TypeConverters(Converters::class)
 @Entity(
     tableName = "workList"
 )
 data class Work(
-    @PrimaryKey(autoGenerate = true)
-    val idWork: Int = 0,
+    @PrimaryKey(autoGenerate = true) val idWork: Int = 0,
     val name: String,
     val priceWork: Int = 0,
     val areaMetreCustom: Multiplicand = Multiplicand.SQUARE,
@@ -55,18 +54,17 @@ data class Work(
 )
 
 enum class Measurement(val displayName: String, val shortForm: String) {
-    METRE("метр", "м"),
-    PIECE("штука", "шт"),
-    SQUARE_METRE("квадратный метр", "м²"),
-    KILOGRAM("килограмм", "кг"),
-    LITRE("литр", "л");
+    METRE("метр", "м"), PIECE("штука", "шт"), SQUARE_METRE(
+        "квадратный метр",
+        "м²"
+    ),
+    KILOGRAM("килограмм", "кг"), LITRE("литр", "л");
     // Можете добавить сюда другие единицы, если нужно
 }
 
 @Entity(tableName = "material")
 data class Material(
-    @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val unit: MaterialType,
     val intake: Int,
@@ -74,16 +72,12 @@ data class Material(
 
 
 @Entity(
-    tableName = "openings",
-    foreignKeys = [
-        ForeignKey(
-            entity = Room::class,                // С какой таблицей связываем
-            parentColumns = ["id"],              // Поле в родительской таблице (Room)
-            childColumns = ["roomId"],           // Поле в этой таблице (Opening)
-            onDelete = ForeignKey.CASCADE        // Что делать при удалении комнаты
-        )
-    ],
-    indices = [Index("roomId")]
+    tableName = "openings", foreignKeys = [ForeignKey(
+        entity = Room::class,                // С какой таблицей связываем
+        parentColumns = ["id"],              // Поле в родительской таблице (Room)
+        childColumns = ["roomId"],           // Поле в этой таблице (Opening)
+        onDelete = ForeignKey.CASCADE        // Что делать при удалении комнаты
+    )], indices = [Index("roomId")]
 )
 data class DimensionItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -92,6 +86,7 @@ data class DimensionItem(
     val height: Double
 )
 
+@Serializable
 data class ItemDimension(
     val id: String = UUID.randomUUID().toString(),
     val width: Double = 0.0,
@@ -113,36 +108,59 @@ data class House(
 )
 
 data class HouseWithRooms(
-    @Embedded
-    val house: House,
+    @Embedded val house: House,
 
     @Relation(
         parentColumn = "id",      // Поле в House
         entityColumn = "houseId"  // Поле в Room
-    )
-    val rooms: List<Room>
+    ) val rooms: List<Room>
 )
+
 
 @Entity(tableName = "rooms")
 @TypeConverters(Converters::class)
 data class Room(
-    @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val houseId: String,
     val name: String,
     val sizeArea: RoomGeometry,
     val listWindow: List<ItemDimension>,
     val listDoor: List<ItemDimension>,
     val listCustomArea: List<Double>,
+    val listCustomFootage: List<Double>,
 
     ) {
-    fun countWallArea(): Double {
-        return 0.0
-    }
+    val netWallArea: Double
+        get() = when (sizeArea) {
+            is RoomGeometry.Rectangular -> {
+                ((sizeArea.length + sizeArea.width) * 2 * sizeArea.height) - (listDoor.sumOf { it.height * it.width }) -
+                        (listWindow.sumOf { it.height * it.width }) + (listCustomArea.sumOf { it })
+            }
+
+            is RoomGeometry.CustomWalls -> {
+                (sizeArea.walls.sumOf { it }) - (listDoor.sumOf { it.height * it.width }) -
+                        (listWindow.sumOf { it.height * it.width }) + (listCustomArea.sumOf { it })
+            }
+        }
+    val netFootage: Double
+        get() = (listDoor.sumOf { it.height * 2 + it.width }) +
+                (listWindow.sumOf { it.height * 2 + it.width }) + listCustomFootage.sumOf { it }
 }
 
 class Converters {
     private val gson = Gson()
+
+    @TypeConverter
+    fun fromItemDimension(value: List<ItemDimension>): String {
+        return gson.toJson(value)
+    }
+
+    @TypeConverter
+    fun toItemDimension(value: String): List<ItemDimension> {
+        val type = object : TypeToken<List<ItemDimension>>() {}.type
+        return gson.fromJson(value, type)
+    }
+
 
     @TypeConverter
     fun fromString(value: String?): List<Double> {
@@ -173,4 +191,36 @@ class Converters {
         return gson.fromJson(value, type)
     }
 
+    @TypeConverter
+    fun fromRoomGeometry(value: RoomGeometry): String =
+        when (value) {
+            is RoomGeometry.CustomWalls -> "CUSTOM|${value.walls.joinToString(",")}"
+            is RoomGeometry.Rectangular -> "RECT|${value.width}|${value.length}|${value.height}"
+        }
+
+    @TypeConverter
+    fun toRoomGeometry(value: String): RoomGeometry {
+
+        val parts = value.split("|")
+        when (parts.firstOrNull()) {
+            "RECT" -> {
+                return RoomGeometry.Rectangular(
+                    width = parts[1].toDouble(),
+                    length = parts[2].toDouble(),
+                    height = parts[3].toDouble()
+                )
+            }
+
+
+            "CUSTOM" -> {
+                val wallsPart = parts.getOrNull(1).orEmpty()
+                if (wallsPart.isEmpty()) return RoomGeometry.CustomWalls(emptyList())
+                return RoomGeometry.CustomWalls(
+                    walls = wallsPart.split(",").mapNotNull { it.toDoubleOrNull() })
+            }
+
+            else -> return RoomGeometry.Rectangular()
+        }
+    }
 }
+

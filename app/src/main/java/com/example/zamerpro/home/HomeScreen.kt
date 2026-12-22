@@ -48,7 +48,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.ItemDimension
 import com.example.zamerpro.Class.Room
+import com.example.zamerpro.Class.RoomGeometry
 import com.example.zamerpro.di.AppViewModelProvider
 import kotlinx.coroutines.launch
 
@@ -56,15 +58,14 @@ const val HOUSE_SCREEN_ROUTE = "houseScreen"
 
 val previewsRoom = listOf(
     Room(
-        name = "Test",
-        width = 4.0,
-        length = 5.0,
-        height = 2.5,
-        floorArea = 20.0,
-        wallArea = 45.0,
-        windowMetre = 0.0,
-        houseId = "preview_house",
-        countingWindows = 1,
+        id = 1,
+        houseId = "2",
+        name = "котельная",
+        sizeArea = RoomGeometry.Rectangular(31.2,2.45,22.45),
+        listWindow = listOf(ItemDimension(width = 42.3, height = 12.8)),
+        listDoor = listOf(ItemDimension(width = 67.3, height = 1.8)),
+        listCustomArea = listOf(8.4),
+        listCustomFootage = listOf(9.4),
     )
 )
 val previewHouse = House(
@@ -177,7 +178,7 @@ fun HouseScreenInternal(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = "${if (uiState.listRoom.isEmpty()) 0 else (uiState.lengthReveals())} м",
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else (uiState.wallFootage())} м",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -258,12 +259,12 @@ fun RoomInHouseItem(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "Площадь стен: ${room.textArea} м²",
+                    text = "Площадь стен: ${room.netWallArea} м²",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant // Используйте цвета из темы
                 )
                 Text(
-                    text = "Метраж : ${room.textWindowsMetre} м",
+                    text = "Метраж : ${room.netFootage} м",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

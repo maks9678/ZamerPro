@@ -21,8 +21,8 @@ data class HouseUiState(
     val house: House? = null,
     val isLoading: Boolean = false,
 ) {
-    fun wallArea() = listRoom.sumOf { it.wallArea }
-    fun lengthReveals() = listRoom.sumOf { it.windowMetre }
+    fun wallArea() = listRoom.sumOf { it.netWallArea }
+    fun wallFootage() = listRoom.sumOf { it.netFootage }
 }
 
 sealed interface HouseEvent {

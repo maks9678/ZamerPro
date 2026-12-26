@@ -54,7 +54,8 @@ interface HouseRepository {
     /**
      * Наблюдение за домом и его комнатами.
      */
-    fun getHouseWithRooms(houseId: String): Flow<HouseWithRooms?>
+    fun getHousesWithRooms(idHouse: String): Flow<HouseWithRooms?>
+    fun getAllHousesWithRooms(): Flow<List<HouseWithRooms>>
 
     /**
      * Поток комнат для конкретного дома.
@@ -108,8 +109,11 @@ class HouseRepositoryImpl(
     override fun getHouseById(houseId: String): Flow<House?> =
         homeDao.getHouseByIdFlow(houseId)
 
-    override fun getHouseWithRooms(houseId: String): Flow<HouseWithRooms?> =
-        homeDao.getHouseWithRooms(houseId)
+    override fun getHousesWithRooms(houseId: String): Flow<HouseWithRooms?> =
+        getHousesWithRooms(houseId)
+
+    override fun getAllHousesWithRooms(): Flow<List<HouseWithRooms>> =
+        homeDao.getAllHouseWithRooms()
 
     override fun getRoomsForHouse(houseId: String): Flow<List<Room>> =
         roomDao.getRoomsForHouseFlow(houseId)

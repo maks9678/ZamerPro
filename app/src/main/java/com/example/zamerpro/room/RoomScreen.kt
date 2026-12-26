@@ -64,6 +64,7 @@ fun RoomInputScreen(
     onNavigateToHouse: () -> Unit,
     houseId: String,
     roomId: Int?,
+    onRoomSaved: () -> Unit = {},
 ) {
 
     val application = LocalContext.current.applicationContext as Application
@@ -80,7 +81,10 @@ fun RoomInputScreen(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.events.collect { event ->
                 when (event) {
-                    is RoomEvent.NavigateBackToHouse -> onNavigateToHouse()
+                    is RoomEvent.NavigateBackToHouse -> {
+                        onNavigateToHouse()
+                        onRoomSaved()
+                    }
                     is RoomEvent.ShowError -> Toast.makeText(
                         context,
                         event.message,

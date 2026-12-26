@@ -3,6 +3,7 @@ package com.example.zamerpro.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Dao.HouseRepository
 import kotlinx.coroutines.channels.Channel
@@ -35,6 +36,19 @@ class HouseViewModel(
     private val currentHouseId: String,
     private val houseRepository: HouseRepository,
 ) : ViewModel() {
+
+    // ---------- НОВОЕ: общий поток HouseWithRooms ----------
+    val houseWithRooms: StateFlow<HouseWithRooms?> = combine(
+        houseRepository.getHouseById(currentHouseId),
+        houseRepository.getRoomsForHouse(currentHouseId)
+    ) { house, rooms ->
+        if (house == null) null else HouseWithRooms(house = house, rooms = rooms ?: emptyList())
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null
+    )
+
     private val _houseUiState = MutableStateFlow(HouseUiState())
     val houseUiState: StateFlow<HouseUiState> = combine(
         _houseUiState,

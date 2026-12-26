@@ -1,6 +1,7 @@
 package com.example.zamerpro.di
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -8,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Architecture
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Construction
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -38,7 +41,10 @@ import com.example.zamerpro.home.HouseScreen
 import com.example.zamerpro.home.HouseViewModel
 import com.example.zamerpro.materials.MATERIAL_SCREEN_ROUTE
 import com.example.zamerpro.materials.MaterialsScreen
-import com.example.zamerpro.room.NEW_ROOM_RESULT_KEY
+import com.example.zamerpro.report.HouseReportEffect
+import com.example.zamerpro.report.HouseReportIntent
+import com.example.zamerpro.report.HouseReportViewModel
+import com.example.zamerpro.report.sharePdf
 import com.example.zamerpro.room.ROOM_INPUT_ROUTE
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,15 +55,30 @@ fun HouseDetailsScreen(
 ) {
     // ViewModel, которая будет общей для всех экранов внутри этого дома
     // `key` гарантирует, что ViewModel будет жить, пока мы на экране этого дома
+    val application = LocalContext.current.applicationContext as Application
+    val factory = AppViewModelProvider(application = application, houseId = houseId)
     val houseViewModel: HouseViewModel = viewModel(
         key = "house_$houseId",
-        factory = AppViewModelProvider(
-            application = LocalContext.current.applicationContext as Application,
-            houseId = houseId
-        )
+        factory = factory
+    )
+    val reportViewModel: HouseReportViewModel = viewModel(
+        key = "report_$houseId",
+        factory = factory
     )
     val uiState by houseViewModel.houseUiState.collectAsState()
     val currentHouse = uiState.house
+    val context = LocalContext.current
+
+    LaunchedEffect(reportViewModel) {
+        reportViewModel.effects.collect { effect ->
+            when (effect) {
+                is HouseReportEffect.SharePdf -> sharePdf(context, effect.uri, effect.fileName)
+                is HouseReportEffect.ShowMessage -> {
+                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     // Создаем НОВЫЙ NavController для вложенной навигации
     val detailsNavController = rememberNavController()
@@ -73,10 +94,14 @@ fun HouseDetailsScreen(
                     navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
                     actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                 ),
-                // Добавляем кнопку "Назад"
                 navigationIcon = {
                     IconButton(onClick = { rootNavController.navigateUp() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { reportViewModel.onIntent(HouseReportIntent.SharePdf) }) {
+                        Icon(Icons.Default.Share, contentDescription = "Поделиться PDF")
                     }
                 }
             )
@@ -109,14 +134,13 @@ fun HouseDetailsScreen(
             composable(HouseDetailsNavItem.Materials.route) {
                 // Передаем rootNavController для возможных переходов
                 MaterialsScreen(
-                    navController = rootNavController,
                     houseId = houseId
                 )
             }
             composable(HouseDetailsNavItem.Price.route) {
                 PriceScreen(
-                    rootNavController,
-                    houseId
+                    houseId = houseId,
+                    reportViewModel = reportViewModel,
                 )
             }
         }

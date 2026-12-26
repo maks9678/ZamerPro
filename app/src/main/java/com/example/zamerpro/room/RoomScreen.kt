@@ -44,18 +44,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.zamerpro.Dao.AppDatabase
 import com.example.zamerpro.Class.ItemDimension
 import kotlin.collections.forEachIndexed
 import kotlin.collections.toTypedArray
 import androidx.compose.runtime.getValue
-import com.example.zamerpro.Dao.HouseRepositoryImpl
+import com.example.zamerpro.di.AppViewModelProvider
 import com.example.zamerpro.R
 
 const val ROOM_INPUT_ROUTE = "roomInput"
@@ -71,7 +68,7 @@ fun RoomInputScreen(
 
     val application = LocalContext.current.applicationContext as Application
     val viewModel: RoomViewModel = viewModel(
-        factory = RoomViewModelFactory(houseId, roomId, application),
+        factory = AppViewModelProvider(application, houseId, roomId),
     )
     val roomUiState by viewModel.uiStateRoom.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -313,25 +310,6 @@ fun RoomInputScreenWithDataPreview() {
         )
     }
 }
-
-class RoomViewModelFactory(
-    private val houseId: String,
-    private val roomId: Int?,
-    private val application: Application
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(RoomViewModel::class.java)) {
-            val db = AppDatabase.getDatabase(application)
-            val repository = HouseRepositoryImpl(
-                db.houseDao(), db.roomDao()
-            )
-            @Suppress("UNCHECKED_CAST")
-            return RoomViewModel(houseId, roomId, repository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
-    }
-}
-
 
 @Composable
 fun DimensionTextField(

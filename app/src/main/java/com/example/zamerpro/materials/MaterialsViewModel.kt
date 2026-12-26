@@ -1,27 +1,32 @@
 package com.example.zamerpro.materials
 
-import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.zamerpro.Dao.HomeDao
-import com.example.zamerpro.Dao.MaterialsDao
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.Material
+import com.example.zamerpro.Dao.HouseRepository
+import com.example.zamerpro.Dao.MaterialsRepository
+import com.example.zamerpro.di.Result
+import com.example.zamerpro.domain.calculateMaterialQuantity
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
 enum class MaterialType {
-    AREA, // Квадратура
-    METRE  // Метраж
+    AREA,
+    METRE
 }
+
+enum class DialogMode { ADD, EDIT }
+
 data class MaterialEditorState(
-    val id: Int? = null,          // null → ADD, not null → EDIT
+    val id: Int? = null,
     val name: String = "",
     val intake: Int = 0,
     val unit: MaterialType = MaterialType.AREA,
@@ -29,126 +34,176 @@ data class MaterialEditorState(
     val isValid: Boolean
         get() = name.isNotBlank() && intake > 0
 }
+
+data class MaterialRow(
+    val material: Material,
+    val quantity: Int,
+)
+
+data class MaterialsUiState(
+    val house: House? = null,
+    val houseMaterials: List<MaterialRow> = emptyList(),
+    val catalogMaterials: List<Material> = emptyList(),
+    val editor: MaterialEditorState = MaterialEditorState(),
+    val dialogVisible: Boolean = false,
+    val dialogMode: DialogMode = DialogMode.ADD,
+    val isLoading: Boolean = true,
+) {
+    val availableCatalog: List<Material>
+        get() {
+            val used = house?.listMaterial.orEmpty()
+            return catalogMaterials.filter { it.id !in used }
+        }
+}
+
+sealed interface MaterialsIntent {
+    data object StartAdd : MaterialsIntent
+    data class StartEdit(val material: Material) : MaterialsIntent
+    data object DismissDialog : MaterialsIntent
+    data class UpdateName(val name: String) : MaterialsIntent
+    data class UpdateIntake(val intake: Int) : MaterialsIntent
+    data class UpdateUnit(val unit: MaterialType) : MaterialsIntent
+    data object Save : MaterialsIntent
+    data class AddCatalogToHouse(val materialId: Int) : MaterialsIntent
+    data class RemoveFromHouse(val materialId: Int) : MaterialsIntent
+}
+
+sealed interface MaterialsEffect {
+    data class ShowMessage(val message: String) : MaterialsEffect
+}
+
 class MaterialsViewModel(
     val houseId: String,
-    private val materialsDao: MaterialsDao,
-    private val homeDao: HomeDao
+    private val materialsRepository: MaterialsRepository,
+    private val houseRepository: HouseRepository,
 ) : ViewModel() {
 
-    private val _currentHouse: StateFlow<House?> = homeDao.getHouseByIdFlow(houseId).stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        null
+    private val _uiState = MutableStateFlow(MaterialsUiState())
+    val uiState: StateFlow<MaterialsUiState> = combine(
+        _uiState,
+        houseRepository.getHouseById(houseId),
+        materialsRepository.getHouseMaterials(houseId),
+        materialsRepository.getAllMaterials(),
+    ) { local, house, houseMaterials, catalog ->
+        local.copy(
+            house = house,
+            houseMaterials = house?.let { current ->
+                houseMaterials.map { material ->
+                    MaterialRow(material, calculateMaterialQuantity(material, current))
+                }
+            }.orEmpty(),
+            catalogMaterials = catalog,
+            isLoading = house == null,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = MaterialsUiState()
     )
-    val currentHouse = _currentHouse
-    private val _houseMaterials: StateFlow<List<Material>> =
-        currentHouse.filterNotNull().flatMapLatest { house ->
-            materialsDao.getMaterialsByIds(house.listMaterial)
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            emptyList()
-        )
 
-    val houseMaterials = _houseMaterials
+    private val _effects = Channel<MaterialsEffect>(Channel.BUFFERED)
+    val effects = _effects.receiveAsFlow()
 
-    private val _famousMaterials: StateFlow<List<Material>> =
-        materialsDao.getAllMaterials().stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000), emptyList()
-        )
-    val famousMaterials = _famousMaterials // известные материалы
-
-    var editorState by mutableStateOf(MaterialEditorState())
-        private set
-    fun updateName(name: String) {
-        editorState = editorState.copy(name = name)
+    fun onIntent(intent: MaterialsIntent) {
+        when (intent) {
+            MaterialsIntent.StartAdd -> {
+                _uiState.update {
+                    it.copy(
+                        dialogVisible = true,
+                        dialogMode = DialogMode.ADD,
+                        editor = MaterialEditorState(),
+                    )
+                }
+            }
+            is MaterialsIntent.StartEdit -> {
+                _uiState.update {
+                    it.copy(
+                        dialogVisible = true,
+                        dialogMode = DialogMode.EDIT,
+                        editor = MaterialEditorState(
+                            id = intent.material.id,
+                            name = intent.material.name,
+                            intake = intent.material.intake,
+                            unit = intent.material.unit,
+                        ),
+                    )
+                }
+            }
+            MaterialsIntent.DismissDialog -> {
+                _uiState.update {
+                    it.copy(dialogVisible = false, editor = MaterialEditorState())
+                }
+            }
+            is MaterialsIntent.UpdateName -> {
+                _uiState.update { it.copy(editor = it.editor.copy(name = intent.name)) }
+            }
+            is MaterialsIntent.UpdateIntake -> {
+                _uiState.update { it.copy(editor = it.editor.copy(intake = intent.intake)) }
+            }
+            is MaterialsIntent.UpdateUnit -> {
+                _uiState.update { it.copy(editor = it.editor.copy(unit = intent.unit)) }
+            }
+            MaterialsIntent.Save -> saveMaterial()
+            is MaterialsIntent.AddCatalogToHouse -> addToHouse(intent.materialId)
+            is MaterialsIntent.RemoveFromHouse -> removeFromHouse(intent.materialId)
+        }
     }
 
-    fun updateIntake(intake: Int) {
-        editorState = editorState.copy(intake = intake)
-    }
-
-    fun updateUnit(unit: MaterialType) {
-        editorState = editorState.copy(unit = unit)
-    }
-
-    fun startAddMaterial() {
-        editorState = MaterialEditorState()
-    }
-
-    fun startEditMaterial(material: Material) {
-        editorState = MaterialEditorState(
-            id = material.id,
-            name = material.name,
-            intake = material.intake,
-            unit = material.unit
-        )
-    }
-    fun clearEditor() {
-        editorState = MaterialEditorState()
-    }
-    fun saveMaterial() {
-        if (!editorState.isValid) return
-
+    private fun saveMaterial() {
+        val editor = _uiState.value.editor
+        if (!editor.isValid) return
         viewModelScope.launch {
-            if (editorState.id == null) {
-                val id = materialsDao.insert(
+            if (editor.id == null) {
+                val id = materialsRepository.insert(
                     Material(
-                        name = editorState.name,
-                        intake = editorState.intake,
-                        unit = editorState.unit
+                        name = editor.name,
+                        intake = editor.intake,
+                        unit = editor.unit,
                     )
                 )
-                addMaterialToHouse(id.toInt())
+                when (val result = materialsRepository.addMaterialToHouse(houseId, id.toInt())) {
+                    is Result.Error -> _effects.send(
+                        MaterialsEffect.ShowMessage(result.throwable.message ?: "Не удалось добавить материал")
+                    )
+                    else -> Unit
+                }
             } else {
-                materialsDao.update(
+                materialsRepository.update(
                     Material(
-                        id = editorState.id!!,
-                        name = editorState.name,
-                        intake = editorState.intake,
-                        unit = editorState.unit
+                        id = editor.id,
+                        name = editor.name,
+                        intake = editor.intake,
+                        unit = editor.unit,
                     )
                 )
             }
-        }
-    }
-
-    fun addMaterialToHouse(idMaterial: Int) {
-
-        viewModelScope.launch {
-            currentHouse.value?.let { house ->
-                val updatedList = house.listMaterial.toMutableList()
-                updatedList.add(idMaterial)
-
-                val updatedHouse = house.copy(listMaterial = updatedList)
-                homeDao.updateHouse(updatedHouse)
+            _uiState.update {
+                it.copy(dialogVisible = false, editor = MaterialEditorState())
             }
         }
     }
 
-    fun calculation(material: Material): Int {
-        val house = currentHouse.value
-        return if (house != null) {
-            if (material.unit == MaterialType.AREA) material.intake * house.totalWallArea
-            else material.intake * house.totalWindowMetre
-        } else 0
-    }
-
-    fun removeMaterial(material: Material) {
+    private fun addToHouse(materialId: Int) {
         viewModelScope.launch {
-            materialsDao.delete(material)
+            when (val result = materialsRepository.addMaterialToHouse(houseId, materialId)) {
+                is Result.Error -> _effects.send(
+                    MaterialsEffect.ShowMessage(result.throwable.message ?: "Не удалось добавить материал")
+                )
+                else -> _uiState.update {
+                    it.copy(dialogVisible = false, editor = MaterialEditorState())
+                }
+            }
         }
-        removeMaterialFromHouse(material.id)
     }
 
-    fun removeMaterialFromHouse(materialId: Int) {
-        val house = currentHouse.value ?: return
-        val updatedList = house.listMaterial.toMutableList().apply { remove(materialId) }
-
-        val updatedHouse = house.copy(listMaterial = updatedList)
+    private fun removeFromHouse(materialId: Int) {
         viewModelScope.launch {
-            homeDao.updateHouse(updatedHouse) // обновляем в базе
+            when (val result = materialsRepository.removeMaterialFromHouse(houseId, materialId)) {
+                is Result.Error -> _effects.send(
+                    MaterialsEffect.ShowMessage(result.throwable.message ?: "Не удалось удалить материал")
+                )
+                else -> Unit
+            }
         }
     }
 }

@@ -3,34 +3,69 @@ package com.example.zamerpro.di
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.zamerpro.Dao.AppDatabase
-import com.example.zamerpro.Dao.HouseRepositoryImpl
+import com.example.zamerpro.ZamerProApplication
 import com.example.zamerpro.home.HouseViewModel
 import com.example.zamerpro.homes.HousesListViewModel
+import com.example.zamerpro.materials.MaterialsViewModel
+import com.example.zamerpro.Price.PriceViewModel
+import com.example.zamerpro.report.HouseReportViewModel
+import com.example.zamerpro.room.RoomViewModel
 
 class AppViewModelProvider(
     private val application: Application,
-    private val houseId: String? = null
+    private val houseId: String? = null,
+    private val roomId: Int? = null,
 ) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        val database = AppDatabase.getDatabase(application)
-        val repository = HouseRepositoryImpl(
-            database.houseDao(), database.roomDao()
-        )
 
-        if (modelClass.isAssignableFrom(HousesListViewModel::class.java)) {
-            return HousesListViewModel(
-                houseRepository = repository
-            ) as T
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        val app = application as ZamerProApplication
+
+        return when {
+            modelClass.isAssignableFrom(HousesListViewModel::class.java) -> {
+                HousesListViewModel(houseRepository = app.houseRepository) as T
+            }
+            modelClass.isAssignableFrom(HouseViewModel::class.java) -> {
+                HouseViewModel(
+                    currentHouseId = requireHouseId(),
+                    houseRepository = app.houseRepository,
+                ) as T
+            }
+            modelClass.isAssignableFrom(MaterialsViewModel::class.java) -> {
+                MaterialsViewModel(
+                    houseId = requireHouseId(),
+                    materialsRepository = app.materialsRepository,
+                    houseRepository = app.houseRepository,
+                ) as T
+            }
+            modelClass.isAssignableFrom(PriceViewModel::class.java) -> {
+                PriceViewModel(
+                    idHouse = requireHouseId(),
+                    houseRepository = app.houseRepository,
+                    workRepository = app.workRepository,
+                ) as T
+            }
+            modelClass.isAssignableFrom(HouseReportViewModel::class.java) -> {
+                HouseReportViewModel(
+                    application = app,
+                    houseId = requireHouseId(),
+                    houseRepository = app.houseRepository,
+                    materialsRepository = app.materialsRepository,
+                    workRepository = app.workRepository,
+                ) as T
+            }
+            modelClass.isAssignableFrom(RoomViewModel::class.java) -> {
+                RoomViewModel(
+                    houseId = requireHouseId(),
+                    currentRoomId = roomId,
+                    repository = app.houseRepository,
+                ) as T
+            }
+            else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
-        if (modelClass.isAssignableFrom(HouseViewModel::class.java)) {
-            val id =
-                houseId ?: throw IllegalArgumentException("houseId is required for HouseViewModel")
-            return HouseViewModel(
-                currentHouseId = id,
-                houseRepository = repository,
-            ) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
+    }
+
+    private fun requireHouseId(): String {
+        return houseId ?: throw IllegalArgumentException("houseId is required")
     }
 }

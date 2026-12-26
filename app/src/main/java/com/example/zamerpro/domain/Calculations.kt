@@ -1,30 +1,38 @@
 package com.example.zamerpro.domain
 
-import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Material
 import com.example.zamerpro.Class.Work
 import com.example.zamerpro.Price.Multiplicand
 import com.example.zamerpro.materials.MaterialType
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
-fun calculateMaterialQuantity(material: Material, house: House): Int {
+fun formatSize(value: Double): String = String.format(Locale.US, "%.1f", value)
+
+// Вычитаем малую величину, чтобы погрешность Double не добавляла лишнюю единицу
+private fun roundUp(value: Double): Int = ceil(value - 1e-9).toInt()
+
+fun calculateMaterialQuantity(material: Material, house: HouseWithRooms): Int {
     return when (material.unit) {
-        MaterialType.AREA -> material.intake * house.totalWallArea
-        MaterialType.METRE -> material.intake * house.totalWindowMetre
+        MaterialType.AREA -> roundUp(material.intake * house.totalWallArea)
+        MaterialType.METRE -> roundUp(material.intake * house.totalFootage)
     }
 }
 
-fun calculateWorkAmount(work: Work, house: House): Int {
+fun calculateWorkAmount(work: Work, house: HouseWithRooms): Int {
     return when (work.areaMetreCustom) {
-        Multiplicand.METRE -> work.priceWork * house.totalWindowMetre
-        Multiplicand.SQUARE -> work.priceWork * house.totalWallArea
+        Multiplicand.METRE -> (work.priceWork * house.totalFootage).roundToInt()
+        Multiplicand.SQUARE -> (work.priceWork * house.totalWallArea).roundToInt()
         Multiplicand.CUSTOM -> work.priceWork * work.customMultiplicand
     }
 }
 
-fun workMultiplierLabel(work: Work, house: House): String {
+fun workMultiplierLabel(work: Work, house: HouseWithRooms): String {
     return when (work.areaMetreCustom) {
-        Multiplicand.METRE -> "${house.totalWindowMetre} м"
-        Multiplicand.SQUARE -> "${house.totalWallArea} м²"
+        Multiplicand.METRE -> "${formatSize(house.totalFootage)} м"
+        Multiplicand.SQUARE -> "${formatSize(house.totalWallArea)} м²"
         Multiplicand.CUSTOM -> work.customMultiplicand.toString()
     }
 }

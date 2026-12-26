@@ -60,7 +60,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.zamerpro.Class.HouseWithRooms
-import com.example.zamerpro.Class.Room
+import com.example.zamerpro.domain.formatSize
 import com.example.zamerpro.di.AppViewModelProvider
 import kotlinx.coroutines.launch
 
@@ -77,23 +77,11 @@ fun formatTimestamp(timestamp: Long): String {
 fun HousesListScreenWithDataPreview() {
     MaterialTheme { // Оберните в вашу тему
         val previewHouses = listOf(
-            HouseWithRooms(house = House(
-                id = "1",
-                name = "Дом у озера (Превью)",
-            ),
-                rooms = Room()
-            ),
-            House(
-                id = "2",
-                name = "Квартира в центре (Превью)",
-                lastModified = System.currentTimeMillis() - 100000,
-            ),
-            House(
-                id = "3",
-                name = "Квартира в центре (Превью)",
-                lastModified = System.currentTimeMillis() - 100000,
-            )
-        )
+            "Дом у озера (Превью)",
+            "Квартира в центре (Превью)",
+        ).mapIndexed { index, name ->
+            HouseWithRooms(house = House(id = "$index", name = name), rooms = emptyList())
+        }
         HousesListScreenInternal(
             houses = previewHouses,
             modifier = Modifier,
@@ -333,12 +321,12 @@ fun HouseListItem(
                 Column {
                     val area = house.rooms.sumOf { it.netWallArea }
                     Text(
-                        text = "Квадратура: ${area}",
+                        text = "Квадратура: ${formatSize(area)}",
                         style = MaterialTheme.typography.bodyLarge
                     )
                     val footage  = house.rooms.sumOf { it.netFootage }
                     Text(
-                        text = "Метраж: ${footage}",
+                        text = "Метраж: ${formatSize(footage)}",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }

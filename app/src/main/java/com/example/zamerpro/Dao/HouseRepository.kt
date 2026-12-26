@@ -110,7 +110,7 @@ class HouseRepositoryImpl(
         homeDao.getHouseByIdFlow(houseId)
 
     override fun getHousesWithRooms(houseId: String): Flow<HouseWithRooms?> =
-        getHousesWithRooms(houseId)
+        homeDao.getHouseWithRooms(houseId)
 
     override fun getAllHousesWithRooms(): Flow<List<HouseWithRooms>> =
         homeDao.getAllHouseWithRooms()

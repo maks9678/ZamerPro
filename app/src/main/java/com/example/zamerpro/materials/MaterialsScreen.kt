@@ -53,6 +53,7 @@ import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Material
 import com.example.zamerpro.di.AppViewModelProvider
+import com.example.zamerpro.domain.formatSize
 
 const val MATERIAL_SCREEN_ROUTE = "materialScreen"
 
@@ -275,8 +276,8 @@ fun MaterialsScreenInternal(
 
                         Text(
                             text = "Количество: ${
-                                if (uiState.editor.unit == MaterialType.AREA) totalWallArea
-                                else totalFootage
+                                if (uiState.editor.unit == MaterialType.AREA) formatSize(totalWallArea)
+                                else formatSize(totalFootage)
                             } ${if (uiState.editor.unit == MaterialType.AREA) "м²" else "м"}",
                             style = MaterialTheme.typography.labelMedium
                         )

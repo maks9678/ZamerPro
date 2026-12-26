@@ -56,6 +56,7 @@ import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Supplies
 import com.example.zamerpro.Class.Work
 import com.example.zamerpro.di.AppViewModelProvider
+import com.example.zamerpro.domain.formatSize
 import com.example.zamerpro.home.previewHouse
 import com.example.zamerpro.materials.DialogMode
 import com.example.zamerpro.report.HouseReportIntent
@@ -247,13 +248,13 @@ private fun WorkDialog(
                     }
                     Multiplicand.SQUARE -> {
                         Text(
-                            text = "Квадратура : $totalWallArea м²",
+                            text = "Квадратура : ${formatSize(totalWallArea)} м²",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
                     Multiplicand.METRE -> {
                         Text(
-                            text = "Метраж : $totalFootage м",
+                            text = "Метраж : ${formatSize(totalFootage)} м",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }

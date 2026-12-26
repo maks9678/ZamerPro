@@ -29,7 +29,9 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "zamer_pro_database"
                 )
-                    .fallbackToDestructiveMigration()
+                    // Стираются только базы версий 1..21, созданные до релиза.
+                    // Для каждой следующей версии нужна Migration.
+                    .fallbackToDestructiveMigrationFrom(true, *IntArray(21) { it + 1 })
                     .build()
                 INSTANCE = instance
                 instance

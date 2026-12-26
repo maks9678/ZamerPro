@@ -217,7 +217,7 @@ fun RoomInputScreenInternal(
                                     modifier = Modifier.weight(1f),
                                     onValueChange = { onAction(RoomAction.RoomLengthChanged(it)) },
                                     isError = roomUiState.length.replace(",", ".")
-                                        .toDoubleOrNull() == null && roomUiState.height.isNotBlank()
+                                        .toDoubleOrNull() == null && roomUiState.length.isNotBlank()
                                 )
                                 DimensionTextField(
                                     label = "Высота (м)",
@@ -328,7 +328,7 @@ fun DimensionTextField(
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true,
         isError = isError
     )
@@ -417,7 +417,7 @@ fun DimensionListSection(
                             onItemChange(item.copy(width = newWidth))
                         },
                         modifier = Modifier.weight(1f),
-                        isError = item.width.isNotBlank() && item.width.toDoubleOrNull() == null
+                        isError = item.width.isNotBlank() && item.width.replace(",", ".").toDoubleOrNull() == null
                     )
                     DimensionTextField(
                         label = "Высота (м)",
@@ -426,7 +426,7 @@ fun DimensionListSection(
                             onItemChange(item.copy(height = newHeight))
                         },
                         modifier = Modifier.weight(1f),
-                        isError = item.height.isNotBlank() && item.height.toDoubleOrNull() == null
+                        isError = item.height.isNotBlank() && item.height.replace(",", ".").toDoubleOrNull() == null
                     )
                     IconButton(onClick = { onRemoveItem(item.id) }) { // Передаем объект для удаления
                         Icon(Icons.Filled.Delete, contentDescription = "Удалить")

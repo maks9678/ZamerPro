@@ -42,7 +42,9 @@ class MainActivity : ComponentActivity() {
                             HousesListScreen(
                                 modifier = Modifier,
                                 onNavigateToHouse = {houseId->
-                                    rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId")
+                                    rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId") {
+                                        launchSingleTop = true
+                                    }
                                 }
                             )
                         }
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
                             if (houseId != null) {
                                 RoomInputScreen(
-                                    onNavigateToHouse = {rootNavController.popBackStack()},
+                                    onNavigateToHouse = { rootNavController.navigateUp() },
                                     houseId = houseId,
                                     roomId = if (roomId == -1) null else roomId,
                                 )

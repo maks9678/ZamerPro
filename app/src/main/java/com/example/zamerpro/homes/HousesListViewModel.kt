@@ -62,7 +62,7 @@ class HousesListViewModel(
     fun createNewHouse(
     ) {
         val nameNewHouse = _uiState.value.newHouseName.trim()
-        if (nameNewHouse.isBlank()) {
+        if (nameNewHouse.isBlank() || _uiState.value.isLoading) {
             return
         }
         _uiState.update { it.copy(isLoading = true) }

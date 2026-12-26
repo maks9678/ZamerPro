@@ -10,10 +10,12 @@ import com.example.zamerpro.Dao.MaterialsRepository
 import com.example.zamerpro.Dao.WorkRepository
 import com.example.zamerpro.di.Result
 import com.example.zamerpro.di.safeCall
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface HouseReportIntent {
@@ -69,15 +71,17 @@ class HouseReportViewModel(
         val fileName = "ZamerPro_${safeName}.pdf"
         val dir = File(application.cacheDir, "reports")
         val file = File(dir, fileName)
-        pdfReportGenerator.generate(
-            outputFile = file,
-            data = HouseReportData(
-                house = house,
-                rooms = houseWithRooms.rooms,
-                materials = materials,
-                works = works,
+        withContext(Dispatchers.IO) {
+            pdfReportGenerator.generate(
+                outputFile = file,
+                data = HouseReportData(
+                    house = house,
+                    rooms = houseWithRooms.rooms,
+                    materials = materials,
+                    works = works,
+                )
             )
-        )
+        }
         val uri = FileProvider.getUriForFile(
             application,
             "${application.packageName}.fileprovider",

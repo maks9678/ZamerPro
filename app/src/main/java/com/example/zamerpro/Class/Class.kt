@@ -12,7 +12,6 @@ import com.example.zamerpro.Price.Multiplicand
 import com.example.zamerpro.materials.MaterialType
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import kotlinx.serialization.Serializable
 import java.util.UUID
 
 data class Supplies(
@@ -21,10 +20,8 @@ data class Supplies(
     val price: Int,
 )
 
-@Serializable
 @TypeConverters(Converters::class)
 sealed interface RoomGeometry {
-    @Serializable
     @TypeConverters(Converters::class)
     data class Rectangular(
         val width: Double = 0.0,
@@ -32,7 +29,6 @@ sealed interface RoomGeometry {
         val height: Double = 0.0,
     ) : RoomGeometry
 
-    @Serializable
     @TypeConverters(Converters::class)
     data class CustomWalls(
         val walls: List<Double> = emptyList()
@@ -85,7 +81,6 @@ data class DimensionItem(
     val height: Double
 )
 
-@Serializable
 data class ItemDimension(
     val id: String = UUID.randomUUID().toString(),
     val width: Double = 0.0,
@@ -130,6 +125,9 @@ data class Room(
 
     ) {
     val netWallArea: Double
+        get() = grossWallArea.coerceAtLeast(0.0)
+
+    private val grossWallArea: Double
         get() = when (sizeArea) {
             is RoomGeometry.Rectangular -> {
                 ((sizeArea.length + sizeArea.width) * 2 * sizeArea.height) - (listDoor.sumOf { it.height * it.width }) -

@@ -19,7 +19,7 @@ interface RoomDao {
     suspend fun updateRoom(room: Room)
 
     @Query("SELECT * FROM rooms WHERE id = :roomId")
-     fun getRoomByIdSuspend(roomId: Int): Flow<Room?>
+     fun getRoomById(roomId: Int): Flow<Room?>
 
     @Query("SELECT * FROM rooms WHERE houseId = :houseId")
     suspend fun getRoomsForHouseSuspend(houseId: String): List<Room>

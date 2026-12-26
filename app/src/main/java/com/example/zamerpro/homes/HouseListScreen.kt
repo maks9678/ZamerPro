@@ -59,6 +59,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.zamerpro.Class.HouseWithRooms
+import com.example.zamerpro.Class.Room
 import com.example.zamerpro.di.AppViewModelProvider
 import kotlinx.coroutines.launch
 
@@ -75,9 +77,11 @@ fun formatTimestamp(timestamp: Long): String {
 fun HousesListScreenWithDataPreview() {
     MaterialTheme { // Оберните в вашу тему
         val previewHouses = listOf(
-            House(
+            HouseWithRooms(house = House(
                 id = "1",
                 name = "Дом у озера (Превью)",
+            ),
+                rooms = Room()
             ),
             House(
                 id = "2",
@@ -85,7 +89,7 @@ fun HousesListScreenWithDataPreview() {
                 lastModified = System.currentTimeMillis() - 100000,
             ),
             House(
-                id = "2",
+                id = "3",
                 name = "Квартира в центре (Превью)",
                 lastModified = System.currentTimeMillis() - 100000,
             )
@@ -187,7 +191,7 @@ fun HousesListScreen(
 @Composable
 fun HousesListScreenInternal(
     modifier: Modifier,
-    houses: List<House>,
+    houses: List<HouseWithRooms>,
     showDialog: Boolean,
     newHouseName: String,
     onNewHouseNameChange: (String) -> Unit,
@@ -234,11 +238,11 @@ fun HousesListScreenInternal(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     )
                     {
-                        items(houses, key = { it.id }) { house ->
+                        items(houses, key = { it.house.id }) { house ->
                             HouseListItem(
                                 house = house,
-                                onClick = { onHouseClick(house) },
-                                onDelete = { onDeleteHouse(house) }
+                                onClick = { onHouseClick(house.house) },
+                                onDelete = { onDeleteHouse(house.house) }
                             )
                         }
                     }
@@ -287,7 +291,7 @@ fun HousesListScreenInternal(
 @ExperimentalMaterial3Api
 @Composable
 fun HouseListItem(
-    house: House,
+    house: HouseWithRooms,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
@@ -314,7 +318,7 @@ fun HouseListItem(
 
             ) {
             Text(
-                house.name.uppercase(),//чтоб только первый .replaseFirstChar{it.uppercase()}
+                house.house.name.uppercase(),//чтоб только первый .replaseFirstChar{it.uppercase()}
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
@@ -327,12 +331,14 @@ fun HouseListItem(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Column {
+                    val area = house.rooms.sumOf { it.netWallArea }
                     Text(
-                        text = "Квадратура: ${house.totalWallArea}",
+                        text = "Квадратура: ${area}",
                         style = MaterialTheme.typography.bodyLarge
                     )
+                    val footage  = house.rooms.sumOf { it.netFootage }
                     Text(
-                        text = "Метраж: ${house.totalWindowMetre}",
+                        text = "Метраж: ${footage}",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -353,7 +359,7 @@ fun HouseListItem(
                 }
             }
             Text(
-                "Изменен: ${formatTimestamp(house.lastModified)}",
+                "Изменен: ${formatTimestamp(house.house.lastModified)}",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -377,7 +383,7 @@ fun HouseListItem(
                     )
                     // Поясняющий текст
                     Text(
-                        text = "Вы уверены, что хотите удалить объект '${house.name}'? Это действие нельзя будет отменить.",
+                        text = "Вы уверены, что хотите удалить объект '${house.house.name}'? Это действие нельзя будет отменить.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Row(

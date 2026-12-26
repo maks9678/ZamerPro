@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface HomeDao {
+    /**
+    Получает дом
+     */
     @Query("SELECT * FROM houses WHERE id = :houseId")
     fun getHouseByIdFlow(houseId: String): Flow<House?> // Для наблюдения
 
@@ -44,5 +47,8 @@ interface HomeDao {
     @Transaction
     @Query("SELECT * FROM houses WHERE id = :houseId")
     fun getHouseWithRooms(houseId: String): Flow<HouseWithRooms?>
+    @Transaction
+    @Query("SELECT * FROM houses ORDER BY lastModified DESC")
+    fun getAllHouseWithRooms(): Flow<List<HouseWithRooms>>
 
 }

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.ItemDimension
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.RoomGeometry
@@ -78,45 +79,21 @@ val previewHouse = House(
 
 @Composable
 fun HouseScreen(
+    houseWithRooms: HouseWithRooms,
     onNavigateToNewRoom: () -> Unit,
     onNavigateToRoom: (idRoom: Int) -> Unit,
-    houseId: String,
+    onAddRoom: () -> Unit,
+    onRemoveRoom: (Int) -> Unit,
+    onEditRoom: (Int) -> Unit,
 ) {
-    val viewModel: HouseViewModel = viewModel(
-        key = "house_$houseId",
-        factory = AppViewModelProvider(
-            application = LocalContext.current.applicationContext as Application,
-            houseId = houseId
-        )
-    )
-    val uiHouseState = viewModel.houseUiState.collectAsStateWithLifecycle()
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val context = LocalContext.current
+    val house = houseWithRooms.house
+    val rooms = houseWithRooms.rooms
 
-    LaunchedEffect(
-        viewModel.eventsHouse, lifecycleOwner
-    ) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.eventsHouse.collect { event ->
-                when (event) {
-                    is HouseEvent.NavigateToNewRoom -> onNavigateToNewRoom()
-                    is HouseEvent.NavigateToRoom -> onNavigateToRoom(event.roomId)
-                    is HouseEvent.ShowError -> Toast.makeText(
-                        context,
-                        event.message,
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
     HouseScreenInternal(
-        uiState = uiHouseState.value, // или просто uiHouseState, если использовали делегат 'by'
-        onAddRoomClicked = {
-            viewModel.addNewRoom(houseId)
-        },
-        onRemoveRoomClicked = viewModel::deleteRoom,
-        onEditRoomClicked = viewModel::editRoom,
+        uiState = HouseUiState(listRoom = rooms, house = house),
+        onAddRoomClicked = onAddRoom,
+        onRemoveRoomClicked = onRemoveRoom,
+        onEditRoomClicked = onEditRoom,
     )
 }
 

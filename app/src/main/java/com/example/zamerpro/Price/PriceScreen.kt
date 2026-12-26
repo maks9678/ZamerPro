@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Supplies
 import com.example.zamerpro.Class.Work
 import com.example.zamerpro.di.AppViewModelProvider
@@ -71,12 +72,12 @@ enum class Multiplicand(val displayName: String) {
 @ExperimentalMaterial3Api
 @Composable
 fun PriceScreen(
-    houseId: String,
+    houseWithRooms: HouseWithRooms,
     reportViewModel: HouseReportViewModel? = null,
 ) {
     val application = LocalContext.current.applicationContext as Application
     val viewModel: PriceViewModel = viewModel(
-        factory = AppViewModelProvider(application, houseId)
+        factory = AppViewModelProvider(application, houseWithRooms.house.id)
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -101,6 +102,7 @@ fun PriceScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onIntent = viewModel::onIntent,
+        houseWithRooms = houseWithRooms,
     )
 }
 
@@ -108,6 +110,10 @@ fun PriceScreen(
 @Composable
 @Preview(showBackground = true)
 fun Preview() {
+    val previewHouseWithRooms = HouseWithRooms(
+        house = previewHouse,
+        rooms = emptyList()
+    )
     WorkScreenInternal(
         uiState = PriceUiState(
             house = previewHouse,
@@ -115,6 +121,7 @@ fun Preview() {
         ),
         snackbarHostState = SnackbarHostState(),
         onIntent = {},
+        houseWithRooms = previewHouseWithRooms,
     )
 }
 
@@ -124,8 +131,11 @@ fun WorkScreenInternal(
     uiState: PriceUiState,
     snackbarHostState: SnackbarHostState,
     onIntent: (PriceIntent) -> Unit,
+    houseWithRooms: HouseWithRooms,
 ) {
-    val currentHouse = uiState.house
+    val currentHouse = houseWithRooms.house
+    val totalWallArea = houseWithRooms.totalWallArea
+    val totalFootage = houseWithRooms.totalFootage
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
@@ -184,6 +194,8 @@ fun WorkScreenInternal(
                 house = currentHouse,
                 uiState = uiState,
                 onIntent = onIntent,
+                totalWallArea = totalWallArea,
+                totalFootage = totalFootage,
             )
         }
     }
@@ -192,6 +204,8 @@ fun WorkScreenInternal(
 @Composable
 private fun WorkDialog(
     house: House,
+    totalWallArea: Double,
+    totalFootage: Double,
     uiState: PriceUiState,
     onIntent: (PriceIntent) -> Unit,
 ) {
@@ -233,13 +247,13 @@ private fun WorkDialog(
                     }
                     Multiplicand.SQUARE -> {
                         Text(
-                            text = "Квадратура : ${house.totalWallArea}",
+                            text = "Квадратура : $totalWallArea м²",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
                     Multiplicand.METRE -> {
                         Text(
-                            "Метраж : ${house.totalWindowMetre}",
+                            text = "Метраж : $totalFootage м",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }

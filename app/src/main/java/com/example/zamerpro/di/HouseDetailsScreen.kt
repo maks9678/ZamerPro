@@ -39,6 +39,7 @@ import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Price.PRICE_SCREEN_ROUTE
 import com.example.zamerpro.Price.PriceScreen
+import com.example.zamerpro.home.HouseEvent
 import com.example.zamerpro.home.HouseScreen
 import com.example.zamerpro.home.HouseViewModel
 import com.example.zamerpro.materials.MATERIAL_SCREEN_ROUTE
@@ -80,6 +81,19 @@ fun HouseDetailsScreen(
                 is HouseReportEffect.ShowMessage -> {
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(houseViewModel) {
+        houseViewModel.eventsHouse.collect { event ->
+            when (event) {
+                is HouseEvent.NavigateToNewRoom ->
+                    rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId")
+                is HouseEvent.NavigateToRoom ->
+                    rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=${event.roomId}")
+                is HouseEvent.ShowError ->
+                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -146,7 +160,6 @@ fun HouseDetailsScreen(
                         house = House(id = houseId, name = "Загрузка..."),
                         rooms = emptyList()
                     ),
-                    onIntent = materialsViewModel::onIntent,
                 )
             }
             composable(HouseDetailsNavItem.Price.route) {

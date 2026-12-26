@@ -112,6 +112,7 @@ data class HouseWithRooms(
 ) {
     val totalWallArea: Double get() = rooms.sumOf { it.netWallArea }
     val totalFootage: Double get() = rooms.sumOf { it.netFootage }
+    val totalQuantityWindows: Int get() = rooms.sumOf { it.listWindow.size }
 }
 
 

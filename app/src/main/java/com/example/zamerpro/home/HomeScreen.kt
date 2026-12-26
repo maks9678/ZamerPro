@@ -72,8 +72,6 @@ val previewsRoom = listOf(
 val previewHouse = House(
     id = "preview_house_id_123",
     name = "Дом для Превью",
-    totalWallArea = 100,
-    totalWindowMetre = 50,
 )
 
 

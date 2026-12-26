@@ -81,19 +81,19 @@ class MaterialsViewModel(
     private val _uiState = MutableStateFlow(MaterialsUiState())
     val uiState: StateFlow<MaterialsUiState> = combine(
         _uiState,
-        houseRepository.getHouseById(houseId),
+        houseRepository.getHousesWithRooms(houseId),
         materialsRepository.getHouseMaterials(houseId),
         materialsRepository.getAllMaterials(),
-    ) { local, house, houseMaterials, catalog ->
+    ) { local, houseWithRooms, houseMaterials, catalog ->
         local.copy(
-            house = house,
-            houseMaterials = house?.let { current ->
+            house = houseWithRooms?.house,
+            houseMaterials = houseWithRooms?.let { current ->
                 houseMaterials.map { material ->
                     MaterialRow(material, calculateMaterialQuantity(material, current))
                 }
             }.orEmpty(),
             catalogMaterials = catalog,
-            isLoading = house == null,
+            isLoading = houseWithRooms == null,
         )
     }.stateIn(
         scope = viewModelScope,

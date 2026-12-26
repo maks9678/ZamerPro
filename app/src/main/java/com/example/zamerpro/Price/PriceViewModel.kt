@@ -92,11 +92,12 @@ class PriceViewModel(
     private val _uiState = MutableStateFlow(PriceUiState())
     val uiState: StateFlow<PriceUiState> = combine(
         _uiState,
-        houseRepository.getHouseById(idHouse),
+        houseRepository.getHousesWithRooms(idHouse),
         workRepository.getHouseWorks(idHouse),
         workRepository.getAllWorks(),
-    ) { local, house, houseWorks, allWorks ->
-        val rows = house?.let { current ->
+    ) { local, houseWithRooms, houseWorks, allWorks ->
+        val house = houseWithRooms?.house
+        val rows = houseWithRooms?.let { current ->
             houseWorks.map { work ->
                 WorkRow(
                     work = work,

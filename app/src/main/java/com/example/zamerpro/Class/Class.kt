@@ -98,14 +98,10 @@ data class House(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val name: String,
     val lastModified: Long = System.currentTimeMillis(),
-    val totalWallArea: Int = 0,
-    val totalWindowMetre: Int = 0,
-    val totalQuantityWindows: Int = 0,
     val listMaterial: List<Int> = emptyList(),
     val listWork: List<Int> = emptyList(),
     val listSupplies: List<Supplies> = emptyList(),
 )
-
 data class HouseWithRooms(
     @Embedded val house: House,
 
@@ -113,7 +109,11 @@ data class HouseWithRooms(
         parentColumn = "id",      // Поле в House
         entityColumn = "houseId"  // Поле в Room
     ) val rooms: List<Room>
-)
+) {
+    val totalWallArea: Double get() = rooms.sumOf { it.netWallArea }
+    val totalFootage: Double get() = rooms.sumOf { it.netFootage }
+    val totalQuantityWindows: Int get() = rooms.sumOf { it.listWindow.size }
+}
 
 
 @Entity(tableName = "rooms")
@@ -142,8 +142,7 @@ data class Room(
             }
         }
     val netFootage: Double
-        get() = (listDoor.sumOf { it.height * 2 + it.width }) +
-                (listWindow.sumOf { it.height * 2 + it.width }) + listCustomFootage.sumOf { it }
+        get() = (listWindow.sumOf { it.height * 2 + it.width }) + listCustomFootage.sumOf { it }
 }
 
 class Converters {

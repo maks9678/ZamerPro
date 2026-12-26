@@ -60,7 +60,7 @@ class HouseReportViewModel(
     }
 
     private suspend fun buildPdf(): Pair<Uri, String> {
-        val houseWithRooms = houseRepository.getHouseWithRooms(houseId).first()
+        val houseWithRooms = houseRepository.getHousesWithRooms(houseId).first()
             ?: error("Объект не найден")
         val house = houseWithRooms.house
         val materials = materialsRepository.getHouseMaterials(houseId).first()

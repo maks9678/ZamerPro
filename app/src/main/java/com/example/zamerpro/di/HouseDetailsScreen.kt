@@ -35,8 +35,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Price.PRICE_SCREEN_ROUTE
 import com.example.zamerpro.Price.PriceScreen
+import com.example.zamerpro.home.HouseEvent
 import com.example.zamerpro.home.HouseScreen
 import com.example.zamerpro.home.HouseViewModel
 import com.example.zamerpro.materials.MATERIAL_SCREEN_ROUTE
@@ -46,6 +49,7 @@ import com.example.zamerpro.report.HouseReportIntent
 import com.example.zamerpro.report.HouseReportViewModel
 import com.example.zamerpro.report.sharePdf
 import com.example.zamerpro.room.ROOM_INPUT_ROUTE
+import kotlin.collections.emptyList
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +70,8 @@ fun HouseDetailsScreen(
         factory = factory
     )
     val uiState by houseViewModel.houseUiState.collectAsState()
-    val currentHouse = uiState.house
+    val houseWithRooms by houseViewModel.houseWithRooms.collectAsState()
+    val currentHouse = houseWithRooms?.house ?: uiState.house
     val context = LocalContext.current
 
     LaunchedEffect(reportViewModel) {
@@ -76,6 +81,19 @@ fun HouseDetailsScreen(
                 is HouseReportEffect.ShowMessage -> {
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(houseViewModel) {
+        houseViewModel.eventsHouse.collect { event ->
+            when (event) {
+                is HouseEvent.NavigateToNewRoom ->
+                    rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId")
+                is HouseEvent.NavigateToRoom ->
+                    rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=${event.roomId}")
+                is HouseEvent.ShowError ->
+                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -116,30 +134,40 @@ fun HouseDetailsScreen(
             startDestination = HouseDetailsNavItem.Rooms.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            // Экран со списком комнат (ваш бывший HouseScreen)
+            // Экран со списком комнат
             composable(HouseDetailsNavItem.Rooms.route) {
-                // Передаем rootNavController для перехода на экран создания комнаты
                 HouseScreen(
+                    houseWithRooms = houseWithRooms ?: HouseWithRooms(
+                        house = House(id = houseId, name = "Загрузка..."),
+                        rooms = emptyList()
+                    ),
                     onNavigateToRoom = {roomId ->
                         rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=$roomId")
                     },
                     onNavigateToNewRoom = {
                         rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId")
                     },
-                    houseId = houseId,
+                    onAddRoom = { houseViewModel.addNewRoom(houseId) },
+                    onRemoveRoom = { roomId -> houseViewModel.deleteRoom(roomId) },
+                    onEditRoom = { roomId -> houseViewModel.editRoom(roomId) },
                 )
             }
 
             // Экран со списком материалов для этого дома
             composable(HouseDetailsNavItem.Materials.route) {
-                // Передаем rootNavController для возможных переходов
                 MaterialsScreen(
-                    houseId = houseId
+                    houseWithRooms = houseWithRooms ?: HouseWithRooms(
+                        house = House(id = houseId, name = "Загрузка..."),
+                        rooms = emptyList()
+                    ),
                 )
             }
             composable(HouseDetailsNavItem.Price.route) {
                 PriceScreen(
-                    houseId = houseId,
+                    houseWithRooms = houseWithRooms ?: HouseWithRooms(
+                        house = House(id = houseId, name = "Загрузка..."),
+                        rooms = emptyList()
+                    ),
                     reportViewModel = reportViewModel,
                 )
             }

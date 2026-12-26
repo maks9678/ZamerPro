@@ -4,12 +4,14 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Material
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.Supplies
 import com.example.zamerpro.Class.Work
 import com.example.zamerpro.domain.calculateMaterialQuantity
 import com.example.zamerpro.domain.calculateWorkAmount
+import com.example.zamerpro.domain.formatSize
 import com.example.zamerpro.domain.materialUnitLabel
 import com.example.zamerpro.domain.workMultiplierLabel
 import java.io.File
@@ -80,13 +82,14 @@ class PdfReportGenerator {
         }
 
         val house = data.house
+        val totals = HouseWithRooms(house, data.rooms)
         val date = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("ru")).format(Date())
         line("ZamerPro — отчёт по объекту", titlePaint, 24f)
         line(house.name.replaceFirstChar { it.uppercase() }, headingPaint, 20f)
         line("Дата: $date", bodyPaint)
-        line("Площадь стен: ${house.totalWallArea} м²", bodyPaint)
-        line("Метраж проёмов: ${house.totalWindowMetre} м", bodyPaint)
-        line("Количество окон: ${house.totalQuantityWindows}", bodyPaint)
+        line("Площадь стен: ${formatSize(totals.totalWallArea)} м²", bodyPaint)
+        line("Метраж проёмов: ${formatSize(totals.totalFootage)} м", bodyPaint)
+        line("Количество окон: ${totals.totalQuantityWindows}", bodyPaint)
 
         if (data.rooms.isNotEmpty()) {
             y += 8f
@@ -108,7 +111,7 @@ class PdfReportGenerator {
         } else {
             line("Название / расход / кол-во", smallPaint, 14f)
             data.materials.forEach { material ->
-                val qty = calculateMaterialQuantity(material, house)
+                val qty = calculateMaterialQuantity(material, totals)
                 line(
                     "${material.name}  |  ${material.intake} / ${materialUnitLabel(material.unit)}  |  $qty",
                     bodyPaint
@@ -123,10 +126,10 @@ class PdfReportGenerator {
             line("Нет работ", bodyPaint)
         } else {
             data.works.forEach { work ->
-                val amount = calculateWorkAmount(work, house)
+                val amount = calculateWorkAmount(work, totals)
                 worksTotal += amount
                 line(
-                    "${work.name}: ${work.priceWork} ₽ × ${workMultiplierLabel(work, house)} = $amount ₽",
+                    "${work.name}: ${work.priceWork} ₽ × ${workMultiplierLabel(work, totals)} = $amount ₽",
                     bodyPaint
                 )
             }

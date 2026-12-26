@@ -50,19 +50,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.Material
 import com.example.zamerpro.di.AppViewModelProvider
+import com.example.zamerpro.domain.formatSize
 
 const val MATERIAL_SCREEN_ROUTE = "materialScreen"
 
 @Composable
 fun MaterialsScreen(
     modifier: Modifier = Modifier,
-    houseId: String,
+    houseWithRooms: HouseWithRooms,
 ) {
     val application = LocalContext.current.applicationContext as Application
     val materialsViewModel: MaterialsViewModel = viewModel(
-        factory = AppViewModelProvider(application, houseId)
+        factory = AppViewModelProvider(application, houseWithRooms.house.id)
     )
     val uiState by materialsViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -80,6 +82,9 @@ fun MaterialsScreen(
     MaterialsScreenInternal(
         modifier = modifier,
         uiState = uiState,
+        house = houseWithRooms.house,
+        totalWallArea = houseWithRooms.totalWallArea,
+        totalFootage = houseWithRooms.totalFootage,
         onIntent = materialsViewModel::onIntent,
     )
 }
@@ -87,9 +92,10 @@ fun MaterialsScreen(
 @Preview(showBackground = true)
 @Composable
 fun PreviewMaterialsScreen() {
+    val previewHouse = House(name = "fdg")
     MaterialsScreenInternal(
         uiState = MaterialsUiState(
-            house = House(name = "fdg", totalWallArea = 12, totalWindowMetre = 4),
+            house = previewHouse,
             houseMaterials = listOf(
                 MaterialRow(Material(2, "fsdg", MaterialType.AREA, 12), 24),
                 MaterialRow(Material(3, "fsdfdg", MaterialType.AREA, 112), 224),
@@ -100,6 +106,9 @@ fun PreviewMaterialsScreen() {
             ),
             isLoading = false,
         ),
+        house = previewHouse,
+        totalWallArea = 12.0,
+        totalFootage = 4.0,
         onIntent = {},
     )
 }
@@ -124,8 +133,11 @@ fun MaterialsScreenInternal(
     uiState: MaterialsUiState,
     onIntent: (MaterialsIntent) -> Unit,
     modifier: Modifier = Modifier,
+    house: House,
+    totalWallArea: Double,
+    totalFootage: Double,
 ) {
-    val house = uiState.house
+    val houseName = house.name
     Scaffold(
         modifier = modifier,
         bottomBar = {
@@ -264,8 +276,8 @@ fun MaterialsScreenInternal(
 
                         Text(
                             text = "Количество: ${
-                                if (uiState.editor.unit == MaterialType.AREA) house.totalWallArea
-                                else house.totalWindowMetre
+                                if (uiState.editor.unit == MaterialType.AREA) formatSize(totalWallArea)
+                                else formatSize(totalFootage)
                             } ${if (uiState.editor.unit == MaterialType.AREA) "м²" else "м"}",
                             style = MaterialTheme.typography.labelMedium
                         )

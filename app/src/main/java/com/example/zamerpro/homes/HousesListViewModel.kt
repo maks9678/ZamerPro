@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.Dao.HouseRepository
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.di.Result
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HousesUiState(
-    val listHouse: List<House> = emptyList(),
+    val listHouse: List<HouseWithRooms> = emptyList(),
     val searchQuery: String = "",
     val isDialogNewHouseVisible: Boolean = false,
     val newHouseName: String = "",
@@ -35,12 +36,13 @@ class HousesListViewModel(
     private val _uiState = MutableStateFlow(HousesUiState())
     val uiState: StateFlow<HousesUiState> = combine(
         _uiState,
-        houseRepository.getAllHouses(),
+        houseRepository.getAllHousesWithRooms(),
     ) { state, bdHouseList ->
-        val filterList = bdHouseList.filter { house ->
-            house.name.contains(state.searchQuery, ignoreCase = true)
-        }
-        state.copy(listHouse = filterList)
+            val filterList = bdHouseList.filter { house->
+                house.house.name.contains(state.searchQuery, ignoreCase = true)
+            }
+            state.copy(listHouse = filterList)
+
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

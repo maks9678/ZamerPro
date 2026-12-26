@@ -1,6 +1,9 @@
 package com.example.zamerpro.domain
 
 import com.example.zamerpro.Class.House
+import com.example.zamerpro.Class.HouseWithRooms
+import com.example.zamerpro.Class.Room
+import com.example.zamerpro.Class.RoomGeometry
 import com.example.zamerpro.Class.Material
 import com.example.zamerpro.Class.Work
 import com.example.zamerpro.Price.Multiplicand
@@ -9,10 +12,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CalculationsTest {
-    private val house = House(
-        name = "test",
-        totalWallArea = 10,
-        totalWindowMetre = 4,
+    // Стены 10 м², окон и проёмов нет
+    private val house = HouseWithRooms(
+        house = House(name = "test"),
+        rooms = listOf(
+            Room(
+                houseId = "1",
+                name = "test",
+                sizeArea = RoomGeometry.CustomWalls(listOf(10.0)),
+                listWindow = emptyList(),
+                listDoor = emptyList(),
+                listCustomArea = emptyList(),
+                listCustomFootage = listOf(4.0),
+            )
+        ),
     )
 
     @Test

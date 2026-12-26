@@ -6,6 +6,7 @@ import com.example.zamerpro.Class.ItemDimension
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.RoomGeometry
 import com.example.zamerpro.Dao.HouseRepository
+import com.example.zamerpro.di.Result
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -187,6 +188,9 @@ class RoomViewModel(
                             listCustomArea = room.listCustomArea.map { item ->
                                 SingleValueInput(value = item.toString())
                             },
+                            listCustomFootage = room.listCustomFootage.map { item ->
+                                SingleValueInput(value = item.toString())
+                            },
                         )
                     }
                     when (val geo = room.sizeArea) {
@@ -343,7 +347,7 @@ class RoomViewModel(
         return this.trim()
             .replace(',', '.')
             .toDoubleOrNull()
-            ?.takeIf { it > 0.0 }
+            ?.takeIf { it > 0.0 && it.isFinite() }
     }
 
     /**
@@ -444,15 +448,19 @@ class RoomViewModel(
         if (_uiStateRoom.value.isLoading) return
         val room = prepareRoomForSave() ?: return
 
+        // Блокируем повторное нажатие до запуска корутины
+        _uiStateRoom.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            _uiStateRoom.update { it.copy(isLoading = true) }
-            try {
-                repository.safeRoom(room)
-                _events.send(RoomEvent.NavigateBackToHouse)
-            } catch (e: Exception) {
-                _events.send(RoomEvent.ShowError("Не удалось сохранить комнату: ${e.message}"))
-            } finally {
-                _uiStateRoom.update { it.copy(isLoading = false) }
+            when (val result = repository.safeRoom(room)) {
+                // isLoading не сбрасываем: экран закрывается
+                is Result.Success -> _events.send(RoomEvent.NavigateBackToHouse)
+                is Result.Error -> {
+                    _uiStateRoom.update { it.copy(isLoading = false) }
+                    _events.send(
+                        RoomEvent.ShowError("Не удалось сохранить комнату: ${result.throwable.message}")
+                    )
+                }
+                Result.Loading -> Unit
             }
         }
     }

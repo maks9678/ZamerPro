@@ -21,7 +21,7 @@ keytool -genkeypair -v -keystore keystore/zamerpro-release.jks -keyalg RSA -keys
 
 Готовый файл: `app/build/outputs/bundle/release/app-release.aab`.
 
-Без `keystore.properties` release подписывается debug-ключом — **в Play такой AAB загружать нельзя**.
+Без `keystore.properties` release собирается без подписи.
 
 ## 2. Карточка приложения
 

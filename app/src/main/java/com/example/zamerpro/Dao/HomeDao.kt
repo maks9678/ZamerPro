@@ -30,6 +30,15 @@ interface HomeDao {
     @Delete
     suspend fun deleteHouse(house: House)
 
+    @Query("DELETE FROM rooms WHERE houseId = :houseId")
+    suspend fun deleteRoomsOfHouse(houseId: String)
+
+    @Transaction
+    suspend fun deleteHouseWithRooms(house: House) {
+        deleteRoomsOfHouse(house.id)
+        deleteHouse(house)
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHouse(house: House)
 

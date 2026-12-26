@@ -149,18 +149,6 @@ fun WorkScreenInternal(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                Button(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    onClick = { onIntent(PriceIntent.ShareReport) }
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text("Поделиться PDF")
-                }
-            }
-            item {
                 Text("Виды работ:")
             }
             items(uiState.worksInHouse, key = { it.work.idWork }) { row ->

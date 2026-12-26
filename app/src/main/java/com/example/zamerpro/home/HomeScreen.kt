@@ -32,7 +32,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,7 +51,7 @@ import com.example.zamerpro.Class.HouseWithRooms
 import com.example.zamerpro.Class.ItemDimension
 import com.example.zamerpro.Class.Room
 import com.example.zamerpro.Class.RoomGeometry
-import com.example.zamerpro.di.AppViewModelProvider
+import com.example.zamerpro.domain.formatSize
 import kotlinx.coroutines.launch
 
 const val HOUSE_SCREEN_ROUTE = "houseScreen"
@@ -137,7 +136,7 @@ fun HouseScreenInternal(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = "${if (uiState.listRoom.isEmpty()) 0 else (uiState.wallArea())} м²",
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else formatSize(uiState.wallArea())} м²",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -153,7 +152,7 @@ fun HouseScreenInternal(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = "${if (uiState.listRoom.isEmpty()) 0 else (uiState.wallFootage())} м",
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else formatSize(uiState.wallFootage())} м",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -234,12 +233,12 @@ fun RoomInHouseItem(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "Площадь стен: ${room.netWallArea} м²",
+                    text = "Площадь стен: ${formatSize(room.netWallArea)} м²",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant // Используйте цвета из темы
                 )
                 Text(
-                    text = "Метраж : ${room.netFootage} м",
+                    text = "Метраж : ${formatSize(room.netFootage)} м",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -76,9 +76,17 @@ class PdfReportGenerator {
         }
 
         fun line(text: String, paint: Paint, extra: Float = 16f) {
-            ensureSpace(extra)
-            canvas.drawText(text, margin, y, paint)
-            y += extra
+            // Длинные строки переносим, чтобы они не обрезались краем листа
+            var rest = text
+            do {
+                val fit = paint.breakText(rest, true, pageWidth - margin * 2, null).coerceAtLeast(1)
+                val space = if (fit < rest.length) rest.lastIndexOf(' ', fit) else -1
+                val cut = if (space > 0) space else minOf(fit, rest.length)
+                ensureSpace(extra)
+                canvas.drawText(rest.substring(0, cut), margin, y, paint)
+                y += extra
+                rest = rest.substring(cut).trimStart()
+            } while (rest.isNotEmpty())
         }
 
         val house = data.house

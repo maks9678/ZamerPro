@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +24,7 @@ const val MAIN_SCREEN_ROUTE = "main_screen"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent {
             ZamerProTheme {
@@ -42,7 +44,9 @@ class MainActivity : ComponentActivity() {
                             HousesListScreen(
                                 modifier = Modifier,
                                 onNavigateToHouse = {houseId->
-                                    rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId")
+                                    rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId") {
+                                        launchSingleTop = true
+                                    }
                                 }
                             )
                         }
@@ -78,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
                             if (houseId != null) {
                                 RoomInputScreen(
-                                    onNavigateToHouse = {rootNavController.popBackStack()},
+                                    onNavigateToHouse = { rootNavController.navigateUp() },
                                     houseId = houseId,
                                     roomId = if (roomId == -1) null else roomId,
                                 )

@@ -22,11 +22,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -69,8 +72,8 @@ fun HouseDetailsScreen(
         key = "report_$houseId",
         factory = factory
     )
-    val uiState by houseViewModel.houseUiState.collectAsState()
-    val houseWithRooms by houseViewModel.houseWithRooms.collectAsState()
+    val uiState by houseViewModel.houseUiState.collectAsStateWithLifecycle()
+    val houseWithRooms by houseViewModel.houseWithRooms.collectAsStateWithLifecycle()
     val currentHouse = houseWithRooms?.house ?: uiState.house
     val context = LocalContext.current
 
@@ -85,15 +88,22 @@ fun HouseDetailsScreen(
         }
     }
 
-    LaunchedEffect(houseViewModel) {
-        houseViewModel.eventsHouse.collect { event ->
-            when (event) {
-                is HouseEvent.NavigateToNewRoom ->
-                    rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId")
-                is HouseEvent.NavigateToRoom ->
-                    rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=${event.roomId}")
-                is HouseEvent.ShowError ->
-                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(houseViewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            houseViewModel.eventsHouse.collect { event ->
+                when (event) {
+                    is HouseEvent.NavigateToNewRoom ->
+                        rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId") {
+                            launchSingleTop = true
+                        }
+                    is HouseEvent.NavigateToRoom ->
+                        rootNavController.navigate("$ROOM_INPUT_ROUTE/$houseId?roomId=${event.roomId}") {
+                            launchSingleTop = true
+                        }
+                    is HouseEvent.ShowError ->
+                        Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -212,7 +222,7 @@ sealed class HouseDetailsNavItem(val route: String, val title: String, val icon:
     // Маршрут для списка комнат конкретного дома
     // Мы добавим houseId к этому маршруту при навигации
     object Rooms : HouseDetailsNavItem(
-        route = ROOM_INPUT_ROUTE,
+        route = "rooms",
         title = "Комнаты",
         icon = Icons.Default.Architecture
     )

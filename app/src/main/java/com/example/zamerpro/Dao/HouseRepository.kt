@@ -86,7 +86,7 @@ class HouseRepositoryImpl(
     }
 
     override suspend fun deleteHouse(house: House) {
-        homeDao.deleteHouse(house)
+        homeDao.deleteHouseWithRooms(house)
     }
 
     override suspend fun deleteRoom(idRoom: Int) {
@@ -119,7 +119,7 @@ class HouseRepositoryImpl(
         roomDao.getRoomsForHouseFlow(houseId)
 
     override  fun getRoom(roomId: Int): Flow<Room?> =
-        roomDao.getRoomByIdSuspend(roomId)
+        roomDao.getRoomById(roomId)
 
     override suspend fun safeRoom(room: Room): Result<Unit> {
         return safeCall{roomDao.insertRoom(room)}

@@ -16,8 +16,7 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 
 data class Supplies(
-    //расходники
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val id: Int = UUID.randomUUID().hashCode(),
     val name: String,
     val price: Int,
 )

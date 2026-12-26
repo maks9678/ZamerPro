@@ -44,6 +44,8 @@ interface HouseRepository {
 
     suspend fun safeDeleteRoom(idRoom:Int):Result<Unit>
 
+    suspend fun updateHouse(house: House)
+
     /**
      * Наблюдение за конкретным домом по ID.
      */
@@ -98,6 +100,10 @@ class HouseRepositoryImpl(
 
     override suspend fun safeDeleteRoom(idRoom: Int): Result<Unit> =
         safeCall { deleteRoom(idRoom) }
+
+    override suspend fun updateHouse(house: House) {
+        homeDao.updateHouse(house)
+    }
 
     override fun getHouseById(houseId: String): Flow<House?> =
         homeDao.getHouseByIdFlow(houseId)

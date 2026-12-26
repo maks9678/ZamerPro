@@ -1,25 +1,24 @@
 package com.example.zamerpro.Price
 
-import android.app.Application
-import android.util.Log
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.Class.House
 import com.example.zamerpro.Class.Supplies
 import com.example.zamerpro.Class.Work
-import com.example.zamerpro.Dao.AppDatabase
-import com.example.zamerpro.Dao.HomeDao
-import com.example.zamerpro.Dao.RoomDao
-import com.example.zamerpro.Dao.WorkDao
+import com.example.zamerpro.Dao.HouseRepository
+import com.example.zamerpro.Dao.WorkRepository
+import com.example.zamerpro.di.Result
+import com.example.zamerpro.domain.calculateWorkAmount
+import com.example.zamerpro.domain.workMultiplierLabel
+import com.example.zamerpro.materials.DialogMode
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class PriceEditorState(
@@ -28,177 +27,252 @@ data class PriceEditorState(
     val priceWork: Int = 0,
     val areaMetreCustom: Multiplicand = Multiplicand.SQUARE,
     val customMultiplicand: Int = 0,
+) {
+    val isValid: Boolean
+        get() = name.isNotBlank() && priceWork > 0 &&
+            (areaMetreCustom != Multiplicand.CUSTOM || customMultiplicand > 0)
+}
+
+data class WorkRow(
+    val work: Work,
+    val amount: Int,
+    val multiplierLabel: String,
 )
+
+data class PriceUiState(
+    val house: House? = null,
+    val worksInHouse: List<WorkRow> = emptyList(),
+    val allWorks: List<Work> = emptyList(),
+    val editor: PriceEditorState = PriceEditorState(),
+    val dialogVisible: Boolean = false,
+    val dialogMode: DialogMode = DialogMode.ADD,
+    val suppliesName: String = "",
+    val suppliesPrice: String = "",
+    val worksTotal: Int = 0,
+    val suppliesTotal: Int = 0,
+    val grandTotal: Int = 0,
+    val isLoading: Boolean = true,
+) {
+    val availableWorks: List<Work>
+        get() {
+            val used = house?.listWork.orEmpty()
+            return allWorks.filter { it.idWork !in used }
+        }
+}
+
+sealed interface PriceIntent {
+    data object StartAdd : PriceIntent
+    data class StartEdit(val work: Work) : PriceIntent
+    data object DismissDialog : PriceIntent
+    data class UpdateName(val name: String) : PriceIntent
+    data class UpdatePrice(val price: Int) : PriceIntent
+    data class UpdateMultiplicand(val type: Multiplicand) : PriceIntent
+    data class UpdateCustom(val number: Int) : PriceIntent
+    data object Save : PriceIntent
+    data class AddCatalogWork(val workId: Int) : PriceIntent
+    data class RemoveWork(val work: Work) : PriceIntent
+    data class UpdateSuppliesName(val name: String) : PriceIntent
+    data class UpdateSuppliesPrice(val price: String) : PriceIntent
+    data object AddSupplies : PriceIntent
+    data class DeleteSupplies(val supplies: Supplies) : PriceIntent
+    data object ShareReport : PriceIntent
+}
+
+sealed interface PriceEffect {
+    data class ShowMessage(val message: String) : PriceEffect
+    data object RequestShareReport : PriceEffect
+}
 
 class PriceViewModel(
     val idHouse: String,
-    private val houseDao: HomeDao,
-    private val roomDao: RoomDao,
-    private val workDao: WorkDao,
+    private val houseRepository: HouseRepository,
+    private val workRepository: WorkRepository,
 ) : ViewModel() {
 
-    val listAllWorks = workDao.getAllWorks()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-    private val _currentHouse: StateFlow<House?> = houseDao.getHouseByIdFlow(idHouse).stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        null
-    )
-    val currentHouse = _currentHouse
-    val listWorksInHouse: StateFlow<List<Work>> = combine(
-        listAllWorks,
-        currentHouse.filterNotNull()
-    ) { works, house ->
-        Log.d("Debug", "works=${works.size}; houseWork=${house.listWork.size}")
-        works.filter { it.idWork in house.listWork }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val sumListWorkInHouse: StateFlow<Int> = listWorksInHouse
-        .map { list -> list.sumOf { calculation(it) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-    private val _editorState = mutableStateOf(PriceEditorState())
-    val editorState: State<PriceEditorState> get() = _editorState
-
-    fun deleteSupplies(supplies: Supplies) {
-        val house = currentHouse.value ?: return
-        viewModelScope.launch {
-            val newHouse = house.copy(
-                listSupplies = house.listSupplies.filter {
-                    Log.i("PriceViewModel","${it.id}    ${supplies.id}")
-                    it.id != supplies.id })
-            houseDao.updateHouse(newHouse)
-
-        }
-    }
-
-    fun deleteWork(work: Work) {
-        viewModelScope.launch {
-            workDao.deleteWork(work)
-        }
-    }
-
-    fun addSupplies(supplies: Supplies) {
-        val house = currentHouse.value ?: return
-        val updateList = house.listSupplies.orEmpty() + supplies
-        val updateHouse = house.copy(listSupplies = updateList)
-        viewModelScope.launch {
-            houseDao.updateHouse(updateHouse)
-        }
-    }
-
-    fun startEditPrice(work: Work) {
-        _editorState.value = _editorState.value.copy(
-            idWork = work.idWork,
-            name = work.name,
-            priceWork = work.priceWork,
-            areaMetreCustom = work.areaMetreCustom,
-            customMultiplicand = work.customMultiplicand,
-        )
-    }
-
-    fun updateTextWork(text: String) {
-        _editorState.value = _editorState.value.copy(name = text)
-    }
-
-    fun updatePriceWork(price: Int) {
-        _editorState.value = _editorState.value.copy(priceWork = price)
-    }
-
-    fun updateMultiplicandWork(type: Multiplicand) {
-        _editorState.value = _editorState.value.copy(areaMetreCustom = type)
-    }
-
-    fun updateCustomWork(number: Int) {
-        _editorState.value = _editorState.value.copy(customMultiplicand = number)
-    }
-
-    fun clearEditor() {
-        _editorState.value = PriceEditorState()
-    }
-
-    fun saveWork() {
-        viewModelScope.launch {
-            val idWork = _editorState.value.idWork
-            if (idWork == null) {
-                val id = workDao.insertWork(
-                    if (_editorState.value.areaMetreCustom == Multiplicand.CUSTOM) {
-                        Work(
-                            name = _editorState.value.name,
-                            priceWork = _editorState.value.priceWork,
-                            areaMetreCustom = _editorState.value.areaMetreCustom,
-                            customMultiplicand = _editorState.value.customMultiplicand.toInt(),
-                        )
-                    } else {
-                        Work(
-                            name = _editorState.value.name,
-                            priceWork = _editorState.value.priceWork,
-                            areaMetreCustom = _editorState.value.areaMetreCustom,
-                        )
-                    }
+    private val _uiState = MutableStateFlow(PriceUiState())
+    val uiState: StateFlow<PriceUiState> = combine(
+        _uiState,
+        houseRepository.getHouseById(idHouse),
+        workRepository.getHouseWorks(idHouse),
+        workRepository.getAllWorks(),
+    ) { local, house, houseWorks, allWorks ->
+        val rows = house?.let { current ->
+            houseWorks.map { work ->
+                WorkRow(
+                    work = work,
+                    amount = calculateWorkAmount(work, current),
+                    multiplierLabel = workMultiplierLabel(work, current),
                 )
-                Log.i("PriceHouse", "создана работа")
-                Log.i("PriceHouse", "${listWorksInHouse.value}")
-                addWorkToHouse(id.toInt())
-            } else {
-                workDao.updateWork(
+            }
+        }.orEmpty()
+        val worksTotal = rows.sumOf { it.amount }
+        val suppliesTotal = house?.listSupplies.orEmpty().sumOf { it.price }
+        local.copy(
+            house = house,
+            worksInHouse = rows,
+            allWorks = allWorks,
+            worksTotal = worksTotal,
+            suppliesTotal = suppliesTotal,
+            grandTotal = worksTotal + suppliesTotal,
+            isLoading = house == null,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = PriceUiState()
+    )
+
+    private val _effects = Channel<PriceEffect>(Channel.BUFFERED)
+    val effects = _effects.receiveAsFlow()
+
+    fun onIntent(intent: PriceIntent) {
+        when (intent) {
+            PriceIntent.StartAdd -> {
+                _uiState.update {
+                    it.copy(
+                        dialogVisible = true,
+                        dialogMode = DialogMode.ADD,
+                        editor = PriceEditorState(),
+                    )
+                }
+            }
+            is PriceIntent.StartEdit -> {
+                _uiState.update {
+                    it.copy(
+                        dialogVisible = true,
+                        dialogMode = DialogMode.EDIT,
+                        editor = PriceEditorState(
+                            idWork = intent.work.idWork,
+                            name = intent.work.name,
+                            priceWork = intent.work.priceWork,
+                            areaMetreCustom = intent.work.areaMetreCustom,
+                            customMultiplicand = intent.work.customMultiplicand,
+                        ),
+                    )
+                }
+            }
+            PriceIntent.DismissDialog -> {
+                _uiState.update {
+                    it.copy(dialogVisible = false, editor = PriceEditorState())
+                }
+            }
+            is PriceIntent.UpdateName -> {
+                _uiState.update { it.copy(editor = it.editor.copy(name = intent.name)) }
+            }
+            is PriceIntent.UpdatePrice -> {
+                _uiState.update { it.copy(editor = it.editor.copy(priceWork = intent.price)) }
+            }
+            is PriceIntent.UpdateMultiplicand -> {
+                _uiState.update { it.copy(editor = it.editor.copy(areaMetreCustom = intent.type)) }
+            }
+            is PriceIntent.UpdateCustom -> {
+                _uiState.update { it.copy(editor = it.editor.copy(customMultiplicand = intent.number)) }
+            }
+            PriceIntent.Save -> saveWork()
+            is PriceIntent.AddCatalogWork -> addWork(intent.workId)
+            is PriceIntent.RemoveWork -> removeWork(intent.work)
+            is PriceIntent.UpdateSuppliesName -> {
+                _uiState.update { it.copy(suppliesName = intent.name) }
+            }
+            is PriceIntent.UpdateSuppliesPrice -> {
+                _uiState.update { it.copy(suppliesPrice = intent.price) }
+            }
+            PriceIntent.AddSupplies -> addSupplies()
+            is PriceIntent.DeleteSupplies -> deleteSupplies(intent.supplies)
+            PriceIntent.ShareReport -> {
+                viewModelScope.launch { _effects.send(PriceEffect.RequestShareReport) }
+            }
+        }
+    }
+
+    private fun saveWork() {
+        val editor = _uiState.value.editor
+        if (!editor.isValid) return
+        viewModelScope.launch {
+            if (editor.idWork == null) {
+                val id = workRepository.insert(
                     Work(
-                        idWork= idWork,
-                        name = _editorState.value.name,
-                        priceWork = _editorState.value.priceWork,
-                        areaMetreCustom = _editorState.value.areaMetreCustom,
-                        customMultiplicand = _editorState.value.customMultiplicand,
+                        name = editor.name,
+                        priceWork = editor.priceWork,
+                        areaMetreCustom = editor.areaMetreCustom,
+                        customMultiplicand = editor.customMultiplicand,
+                    )
+                )
+                when (val result = workRepository.addWorkToHouse(idHouse, id.toInt())) {
+                    is Result.Error -> _effects.send(
+                        PriceEffect.ShowMessage(result.throwable.message ?: "Не удалось добавить работу")
+                    )
+                    else -> Unit
+                }
+            } else {
+                workRepository.update(
+                    Work(
+                        idWork = editor.idWork,
+                        name = editor.name,
+                        priceWork = editor.priceWork,
+                        areaMetreCustom = editor.areaMetreCustom,
+                        customMultiplicand = editor.customMultiplicand,
                     )
                 )
             }
+            _uiState.update {
+                it.copy(dialogVisible = false, editor = PriceEditorState())
+            }
         }
     }
 
-    fun addWorkToHouse(idWork: Int) {
-
+    private fun addWork(workId: Int) {
         viewModelScope.launch {
-            currentHouse.value?.let { house ->
-                val updatedList = house.listWork.toMutableList()
-                updatedList.add(idWork)
-                Log.i("PriceHouse", "добавлена работа с id $idWork")
-                val updatedHouse = house.copy(listWork = updatedList.toList())
-                houseDao.updateHouse(updatedHouse)
+            when (val result = workRepository.addWorkToHouse(idHouse, workId)) {
+                is Result.Error -> _effects.send(
+                    PriceEffect.ShowMessage(result.throwable.message ?: "Не удалось добавить работу")
+                )
+                else -> _uiState.update {
+                    it.copy(dialogVisible = false, editor = PriceEditorState())
+                }
             }
         }
-        Log.i("PriceHouse", "добавлена работа с id $idWork")
     }
 
-    fun calculation(work: Work): Int {
-        val house = _currentHouse.value
-        return if (house != null) {
-            when (work.areaMetreCustom) {
-                Multiplicand.METRE -> work.priceWork * house.totalWindowMetre
-                Multiplicand.SQUARE -> work.priceWork * house.totalWallArea
-                else -> work.priceWork * work.customMultiplicand
+    private fun removeWork(work: Work) {
+        viewModelScope.launch {
+            when (val result = workRepository.removeWorkFromHouse(idHouse, work.idWork)) {
+                is Result.Error -> _effects.send(
+                    PriceEffect.ShowMessage(result.throwable.message ?: "Не удалось удалить работу")
+                )
+                else -> Unit
             }
-        } else 0
+        }
     }
 
-
-    class PriceViewModelFactory(
-        private val application: Application,
-        private val idHouse: String
-    ) : ViewModelProvider.Factory {
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(PriceViewModel::class.java)) {
-                val db = AppDatabase.getDatabase(application)
-                @Suppress("UNCHECKED_CAST")
-                return PriceViewModel(
-                    idHouse,
-                    db.houseDao(),
-                    roomDao = db.roomDao(),
-                    db.workDao()
-                ) as T
+    private fun addSupplies() {
+        val state = _uiState.value
+        val name = state.suppliesName.trim()
+        val price = state.suppliesPrice.toIntOrNull()
+        if (name.isEmpty() || price == null) {
+            viewModelScope.launch {
+                _effects.send(PriceEffect.ShowMessage("Заполните все поля"))
             }
-            throw IllegalArgumentException("Unknown ViewModel class")
+            return
+        }
+        viewModelScope.launch {
+            when (val result = workRepository.addSupplies(idHouse, Supplies(name = name, price = price))) {
+                is Result.Error -> _effects.send(
+                    PriceEffect.ShowMessage(result.throwable.message ?: "Не удалось добавить расходник")
+                )
+                else -> _uiState.update { it.copy(suppliesName = "", suppliesPrice = "") }
+            }
+        }
+    }
+
+    private fun deleteSupplies(supplies: Supplies) {
+        viewModelScope.launch {
+            when (val result = workRepository.deleteSupplies(idHouse, supplies)) {
+                is Result.Error -> _effects.send(
+                    PriceEffect.ShowMessage(result.throwable.message ?: "Не удалось удалить расходник")
+                )
+                else -> Unit
+            }
         }
     }
 }

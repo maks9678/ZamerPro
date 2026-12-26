@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,8 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CardElevation
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,15 +47,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.zamerpro.Class.ItemDimension
 import kotlin.collections.forEachIndexed
 import kotlin.collections.toTypedArray
 import androidx.compose.runtime.getValue
 import com.example.zamerpro.di.AppViewModelProvider
-import com.example.zamerpro.R
 
 const val ROOM_INPUT_ROUTE = "roomInput"
-const val NEW_ROOM_RESULT_KEY = "new_room_details"
 
 @Composable
 fun RoomInputScreen(
@@ -351,32 +347,41 @@ fun SingleValueSection(
             modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = title)
-            items.forEach { item ->
-                Row {
+            Text(text = title,)
+            items.forEachIndexed { index,item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
 
                     DimensionTextField(
+                        modifier = Modifier.weight(1f),
                         label = "Значение",
                         value = item.value,
                         onValueChange = { newValue ->
                             onItemChange(item.copy(value = newValue))
                         }
                     )
-                    Button(onClick = { onRemoveItem(item.id) }) {
+                    IconButton( onClick = { onRemoveItem(item.id) }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "удалить $title"
                         )
                     }
-
-                }
-
-            }
-            IconButton(onClick = onAddItem) {
+                    if (index < items.size - 1) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+            }}
+            Button(onClick = onAddItem, modifier = Modifier.fillMaxWidth()) {
                 Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "добавить $title"
+                    Icons.Filled.Add,
+                    contentDescription = "Добавить",
+                    modifier = Modifier.size(ButtonDefaults.IconSize)
                 )
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text("Добавить")
             }
         }
     }

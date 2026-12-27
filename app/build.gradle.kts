@@ -1,5 +1,6 @@
 @file:Suppress("DEPRECATION")
 
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -9,6 +10,34 @@ plugins {
     id("kotlin-parcelize")
     id("com.google.devtools.ksp")
 
+}
+
+// На некоторых машинах Windows java.io.tmpdir ошибочно указывает прямо на
+// C:\Windows (сломанные переменные окружения TEMP/TMP), куда у обычного
+// пользователя нет прав на запись. Room при компиляции (kapt) распаковывает
+// туда нативную sqlite-библиотеку для проверки SQL-запросов и падает с
+// AccessDeniedException. Подстраховываемся сами, не трогая настройки системы.
+run {
+    fun canWriteTo(dir: File): Boolean = try {
+        val probe = File(dir, ".zamerpro_tmp_probe_${System.nanoTime()}")
+        val created = probe.createNewFile()
+        if (created) probe.delete()
+        created
+    } catch (e: Exception) {
+        false
+    }
+
+    val currentTmpDir = File(System.getProperty("java.io.tmpdir"))
+    val looksBroken = currentTmpDir.name.equals("Windows", ignoreCase = true) ||
+        !(currentTmpDir.exists() || currentTmpDir.mkdirs()) ||
+        !canWriteTo(currentTmpDir)
+
+    if (looksBroken) {
+        val fallback = File(System.getProperty("user.home"), "AppData/Local/Temp")
+        if (fallback.exists() || fallback.mkdirs()) {
+            System.setProperty("java.io.tmpdir", fallback.absolutePath)
+        }
+    }
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")

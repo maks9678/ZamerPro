@@ -38,9 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,12 +75,15 @@ fun HouseOverviewScreen(
         description = house?.description.orEmpty()
     }
 
-    val pendingUriSaver = mapSaver(
-        save = { mapOf("uri" to it.value?.toString()) },
-        restore = { mutableStateOf((it["uri"] as? String)?.let(Uri::parse)) }
+    val pendingUriSaver = mapSaver<Uri?>(
+        save = { mapOf("uri" to it?.toString()) },
+        restore = { (it["uri"] as? String)?.let(Uri::parse) }
     )
+
     var pendingPhotoUri by rememberSaveable(stateSaver = pendingUriSaver) { mutableStateOf<Uri?>(null) }
     var pendingVideoUri by rememberSaveable(stateSaver = pendingUriSaver) { mutableStateOf<Uri?>(null) }
+
+
 
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         if (success) pendingPhotoUri?.let { onAddMedia(it.toString(), MediaType.PHOTO) }

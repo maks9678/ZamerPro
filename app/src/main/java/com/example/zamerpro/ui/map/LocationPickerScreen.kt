@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import com.yandex.mapkit.map.CameraListener
 import com.yandex.mapkit.map.CameraPosition
 import com.yandex.mapkit.map.CameraUpdateReason
 import com.yandex.mapkit.mapview.MapView
+import java.lang.ref.WeakReference
 
 private const val DEFAULT_ZOOM = 16f
 
@@ -53,6 +55,7 @@ private const val DEFAULT_ZOOM = 16f
  * Если ключ MapKit не задан в local.properties (MAPKIT_API_KEY), показывает
  * запасной вариант — ручной ввод координат.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocationPickerScreen(
     initialLatitude: Double?,
@@ -158,7 +161,7 @@ private fun MapLocationPicker(
         val cameraListener = CameraListener { _, cameraPosition, _: CameraUpdateReason, _ ->
             centerPoint = cameraPosition.target
         }
-        mapView.map.addCameraListener(cameraListener)
+        mapView.map.addCameraListener(cameraListener as WeakReference<CameraListener?>)
 
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {

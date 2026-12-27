@@ -15,7 +15,7 @@ import com.example.zamerpro.model.Work
 
 @Database(
     entities = [House::class, Room::class, Opening::class, Material::class, Work::class, HouseMedia::class],
-    version = 23,
+    version = 24,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -54,9 +54,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     // Стираются только базы версий 1..21, созданные до релиза.
                     // Для каждой следующей версии нужна Migration.
-                    .fallbackToDestructiveMigrationFrom(true, *IntArray(21) { it + 1 })
-                    .addMigrations(MIGRATION_22_23)
-                    .build()
+                    .fallbackToDestructiveMigrationFrom(true, *IntArray(23) { it + 1 }).build()
                 INSTANCE = instance
                 instance
             }

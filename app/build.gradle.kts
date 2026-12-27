@@ -77,6 +77,15 @@ android {
     }
 }
 
+// Запускает kotlinc/kapt на JDK 21 (при необходимости Gradle скачает его сам —
+// см. foojay-resolver в settings.gradle.kts). Это НЕ меняет версию байткода
+// приложения (её задаёт jvmTarget/compileOptions = 11 выше) — только то, на какой
+// JVM работает сам компилятор. Нужно из-за com.yandex.android:maps.mobile: его
+// api.jar собран под Java 21, а kapt не может прочитать такой class-файл на JDK 17.
+kotlin {
+    jvmToolchain(21)
+}
+
 dependencies {
     implementation("com.google.code.gson:gson:2.9.1")
     implementation("androidx.compose.material:material-icons-extended-android:1.6.7")

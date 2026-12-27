@@ -11,6 +11,12 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+plugins {
+    // Позволяет Gradle самому скачать JDK 21, если локально установлен только
+    // более старый JDK (нужен для com.yandex.android:maps.mobile — его api.jar
+    // собран под Java 21, kapt не может прочитать такой class-файл на JDK 17).
+    id("org.gradle.toolchains.foojay-resolver-convention") version "0.8.0"
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {

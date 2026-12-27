@@ -1,10 +1,10 @@
 package com.example.zamerpro.domain
 
-import com.example.zamerpro.Class.HouseWithRooms
-import com.example.zamerpro.Class.Material
-import com.example.zamerpro.Class.Work
-import com.example.zamerpro.Price.Multiplicand
-import com.example.zamerpro.materials.MaterialType
+import com.example.zamerpro.model.HouseWithRooms
+import com.example.zamerpro.model.Material
+import com.example.zamerpro.model.Work
+import com.example.zamerpro.ui.price.Multiplicand
+import com.example.zamerpro.ui.materials.MaterialType
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt

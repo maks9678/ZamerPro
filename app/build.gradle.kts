@@ -1,5 +1,6 @@
 @file:Suppress("DEPRECATION")
 
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -7,7 +8,36 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     id("kotlin-parcelize")
-    id("kotlin-kapt")
+    id("com.google.devtools.ksp")
+
+}
+
+// На некоторых машинах Windows java.io.tmpdir ошибочно указывает прямо на
+// C:\Windows (сломанные переменные окружения TEMP/TMP), куда у обычного
+// пользователя нет прав на запись. Room при компиляции (kapt) распаковывает
+// туда нативную sqlite-библиотеку для проверки SQL-запросов и падает с
+// AccessDeniedException. Подстраховываемся сами, не трогая настройки системы.
+run {
+    fun canWriteTo(dir: File): Boolean = try {
+        val probe = File(dir, ".zamerpro_tmp_probe_${System.nanoTime()}")
+        val created = probe.createNewFile()
+        if (created) probe.delete()
+        created
+    } catch (e: Exception) {
+        false
+    }
+
+    val currentTmpDir = File(System.getProperty("java.io.tmpdir"))
+    val looksBroken = currentTmpDir.name.equals("Windows", ignoreCase = true) ||
+        !(currentTmpDir.exists() || currentTmpDir.mkdirs()) ||
+        !canWriteTo(currentTmpDir)
+
+    if (looksBroken) {
+        val fallback = File(System.getProperty("user.home"), "AppData/Local/Temp")
+        if (fallback.exists() || fallback.mkdirs()) {
+            System.setProperty("java.io.tmpdir", fallback.absolutePath)
+        }
+    }
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -15,6 +45,15 @@ val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
+
+// Ключ Яндекс MapKit (см. local.properties.example). Если его нет — экран
+// выбора местоположения работает в режиме ручного ввода координат.
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties()
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+}
+val mapKitApiKey: String = localProperties.getProperty("MAPKIT_API_KEY") ?: ""
 
 android {
     namespace = "com.example.zamerpro"
@@ -28,6 +67,8 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "MAPKIT_API_KEY", "\"$mapKitApiKey\"")
     }
 
     signingConfigs {
@@ -62,7 +103,17 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+}
+
+// Запускает kotlinc/kapt на JDK 21 (при необходимости Gradle скачает его сам —
+// см. foojay-resolver в settings.gradle.kts). Это НЕ меняет версию байткода
+// приложения (её задаёт jvmTarget/compileOptions = 11 выше) — только то, на какой
+// JVM работает сам компилятор. Нужно из-за com.yandex.android:maps.mobile: его
+// api.jar собран под Java 21, а kapt не может прочитать такой class-файл на JDK 17.
+kotlin {
+    jvmToolchain(21)
 }
 
 dependencies {
@@ -75,7 +126,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     val roomVersion = libs.versions.roomKtx.get()
     implementation("androidx.room:room-runtime:$roomVersion")
-    kapt("androidx.room:room-compiler:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -96,4 +148,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
     implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("com.yandex.android:maps.mobile:4.45.0-lite")
+    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
 }

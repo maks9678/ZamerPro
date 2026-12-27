@@ -1,13 +1,16 @@
 package com.example.zamerpro
 
 import android.app.Application
-import com.example.zamerpro.Dao.AppDatabase
-import com.example.zamerpro.Dao.HouseRepository
-import com.example.zamerpro.Dao.HouseRepositoryImpl
-import com.example.zamerpro.Dao.MaterialsRepository
-import com.example.zamerpro.Dao.MaterialsRepositoryImpl
-import com.example.zamerpro.Dao.WorkRepository
-import com.example.zamerpro.Dao.WorkRepositoryImpl
+import com.example.zamerpro.data.AppDatabase
+import com.example.zamerpro.data.HouseMediaRepository
+import com.example.zamerpro.data.HouseMediaRepositoryImpl
+import com.example.zamerpro.data.HouseRepository
+import com.example.zamerpro.data.HouseRepositoryImpl
+import com.example.zamerpro.data.MaterialsRepository
+import com.example.zamerpro.data.MaterialsRepositoryImpl
+import com.example.zamerpro.data.WorkRepository
+import com.example.zamerpro.data.WorkRepositoryImpl
+import com.yandex.mapkit.MapKitFactory
 
 class ZamerProApplication : Application() {
     val database: AppDatabase by lazy { AppDatabase.getDatabase(this) }
@@ -22,5 +25,21 @@ class ZamerProApplication : Application() {
 
     val workRepository: WorkRepository by lazy {
         WorkRepositoryImpl(database.workDao(), database.houseDao())
+    }
+
+    val mediaRepository: HouseMediaRepository by lazy {
+        HouseMediaRepositoryImpl(database.mediaDao())
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Ключ получают в кабинете разработчика Яндекса и кладут в local.properties
+        // как MAPKIT_API_KEY=... (см. local.properties.example). Без ключа карта не
+        // инициализируется, а выбор местоположения на экране объекта работает через
+        // ручной ввод координат.
+        if (BuildConfig.MAPKIT_API_KEY.isNotBlank()) {
+            MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
+            MapKitFactory.initialize(this)
+        }
     }
 }

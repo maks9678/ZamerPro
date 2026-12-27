@@ -1,0 +1,350 @@
+package com.example.zamerpro.ui.home
+
+import android.app.Application
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.zamerpro.model.House
+import com.example.zamerpro.model.HouseWithRooms
+import com.example.zamerpro.model.ItemDimension
+import com.example.zamerpro.model.Room
+import com.example.zamerpro.model.RoomGeometry
+import com.example.zamerpro.domain.formatSize
+import kotlinx.coroutines.launch
+
+const val HOUSE_SCREEN_ROUTE = "houseScreen"
+
+val previewsRoom = listOf(
+    Room(
+        id = 1,
+        houseId = "2",
+        name = "котельная",
+        sizeArea = RoomGeometry.Rectangular(31.2,2.45,22.45),
+        listWindow = listOf(ItemDimension(width = 42.3, height = 12.8)),
+        listDoor = listOf(ItemDimension(width = 67.3, height = 1.8)),
+        listCustomArea = listOf(8.4),
+        listCustomFootage = listOf(9.4),
+    )
+)
+val previewHouse = House(
+    id = "preview_house_id_123",
+    name = "Дом для Превью",
+)
+
+
+@Composable
+fun HouseScreen(
+    houseWithRooms: HouseWithRooms,
+    onNavigateToNewRoom: () -> Unit,
+    onNavigateToRoom: (idRoom: Int) -> Unit,
+    onAddRoom: () -> Unit,
+    onRemoveRoom: (Int) -> Unit,
+    onEditRoom: (Int) -> Unit,
+) {
+    val house = houseWithRooms.house
+    val rooms = houseWithRooms.rooms
+
+    HouseScreenInternal(
+        uiState = HouseUiState(listRoom = rooms, house = house),
+        onAddRoomClicked = onAddRoom,
+        onRemoveRoomClicked = onRemoveRoom,
+        onEditRoomClicked = onEditRoom,
+    )
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HouseScreenInternal(
+    uiState: HouseUiState,
+    onAddRoomClicked: () -> Unit,
+    onRemoveRoomClicked: (Int) -> Unit,
+    onEditRoomClicked: (Int) -> Unit,
+    modifier: Modifier = Modifier // Добавим modifier
+) {
+    Scaffold(
+        modifier = modifier
+    ) { paddingValues ->
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(MaterialTheme.colorScheme.background)
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(0.95f),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Площадь стен:",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else formatSize(uiState.wallArea())} м²",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Метраж откосов:",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "${if (uiState.listRoom.isEmpty()) 0 else formatSize(uiState.wallFootage())} м",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+            // Кнопка "Добавить новую комнату"
+            item {
+                Button(
+                    onClick = { onAddRoomClicked() }, // Используем коллбэк
+                    modifier = Modifier
+                        .fillMaxWidth(0.95f)
+                        .padding(vertical = 4.dp)
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Добавить новую комнату")
+                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                    Text("Добавить новую комнату")
+                }
+            }
+            if (uiState.listRoom.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "Список комнат:",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+                items(uiState.listRoom, key = { room -> room.id }) { roomData ->
+                    RoomInHouseItem(
+                        room = roomData,
+                        onRemoveClick = { onRemoveRoomClicked(roomData.id) },
+                        onItemClick = { onEditRoomClicked(roomData.id) }
+                    )
+                }
+            } else {
+                item {
+                    Text(
+                        text = "Пока нет добавленных комнат.",
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@ExperimentalMaterial3Api
+@Composable
+fun RoomInHouseItem(
+    room: Room,
+    onRemoveClick: () -> Unit,
+    onItemClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showDialogDelete by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState()
+    // 3. CoroutineScope для асинхронного закрытия
+    val scope = rememberCoroutineScope()
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth(0.95f)
+            .padding(vertical = 4.dp)
+            .clickable { onItemClick() },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 12.dp), // Внутренние отступы в карточке
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween // Размещает имя/площадь слева, кнопку справа
+        ) {
+            Column(modifier = Modifier.weight(1f)) { // Позволяет тексту занимать доступное пространство
+                Text(
+                    text = room.name,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Площадь стен: ${formatSize(room.netWallArea)} м²",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant // Используйте цвета из темы
+                )
+                Text(
+                    text = "Метраж : ${formatSize(room.netFootage)} м",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = { showDialogDelete = true }) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = "Удалить комнату ${room.name}", // Более описательный contentDescription
+                    tint = MaterialTheme.colorScheme.error // Цвет ошибки для кнопки удаления
+                )
+            }
+        }
+    }
+    if (showDialogDelete) {
+        ModalBottomSheet(
+            onDismissRequest = { showDialogDelete = false },
+            sheetState = sheetState
+        ) {
+            // Содержимое вашего BottomSheet
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Заголовок
+                Text(
+                    text = "Подтвердите удаление",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                // Поясняющий текст
+                Text(
+                    text = "Вы уверены, что хотите удалить комнату '${room.name}'? Это действие нельзя будет отменить.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                // Ряд с кнопками
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Кнопка отмены
+                    Button(
+                        onClick = {
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                if (!sheetState.isVisible) {
+                                    showDialogDelete = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Text("Отмена")
+                    }
+                    // Кнопка подтверждения удаления
+                    Button(
+                        onClick = {
+                            // Закрываем BottomSheet
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                if (!sheetState.isVisible) {
+                                    showDialogDelete = false
+                                }
+                            }
+                            // Вызываем колбэк удаления
+                            onRemoveClick()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    ) {
+                        Text("Удалить")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "HouseScreen пустой")
+@Composable
+fun HouseScreenEmptyPreview() {
+    MaterialTheme {
+        HouseScreenInternal(
+            uiState = HouseUiState(),
+            onAddRoomClicked = {},
+            onRemoveRoomClicked = {},
+            onEditRoomClicked = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "HouseScreen с данными")
+@Composable
+fun HouseScreenWithDataPreview() {
+    MaterialTheme {
+        HouseScreenInternal( // Назовем внутренний Composable иначе
+            uiState = HouseUiState(),
+            onAddRoomClicked = {},
+            onRemoveRoomClicked = {},
+            onEditRoomClicked = {}
+        )
+    }
+}

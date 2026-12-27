@@ -16,6 +16,15 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
+// Ключ Яндекс MapKit (см. local.properties.example). Если его нет — экран
+// выбора местоположения работает в режиме ручного ввода координат.
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties()
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+}
+val mapKitApiKey: String = localProperties.getProperty("MAPKIT_API_KEY") ?: ""
+
 android {
     namespace = "com.example.zamerpro"
     compileSdk = 36
@@ -28,6 +37,8 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "MAPKIT_API_KEY", "\"$mapKitApiKey\"")
     }
 
     signingConfigs {
@@ -62,6 +73,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -96,4 +108,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
     implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("com.yandex.android:maps.mobile:4.45.0-lite")
+    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
 }

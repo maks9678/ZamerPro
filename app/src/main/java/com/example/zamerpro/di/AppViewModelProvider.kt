@@ -4,12 +4,13 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.zamerpro.ZamerProApplication
-import com.example.zamerpro.home.HouseViewModel
-import com.example.zamerpro.homes.HousesListViewModel
-import com.example.zamerpro.materials.MaterialsViewModel
-import com.example.zamerpro.Price.PriceViewModel
-import com.example.zamerpro.report.HouseReportViewModel
-import com.example.zamerpro.room.RoomViewModel
+import com.example.zamerpro.ui.home.HouseViewModel
+
+import com.example.zamerpro.ui.houses.HousesListViewModel
+import com.example.zamerpro.ui.materials.MaterialsViewModel
+import com.example.zamerpro.ui.price.PriceViewModel
+import com.example.zamerpro.ui.report.HouseReportViewModel
+import com.example.zamerpro.ui.room.RoomViewModel
 
 class AppViewModelProvider(
     private val application: Application,
@@ -29,6 +30,7 @@ class AppViewModelProvider(
                 HouseViewModel(
                     currentHouseId = requireHouseId(),
                     houseRepository = app.houseRepository,
+                    mediaRepository = app.mediaRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(MaterialsViewModel::class.java) -> {

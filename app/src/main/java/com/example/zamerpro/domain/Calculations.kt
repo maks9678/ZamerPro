@@ -3,8 +3,8 @@ package com.example.zamerpro.domain
 import com.example.zamerpro.model.HouseWithRooms
 import com.example.zamerpro.model.Material
 import com.example.zamerpro.model.Work
-import com.example.zamerpro.ui.price.Multiplicand
-import com.example.zamerpro.ui.materials.MaterialType
+import com.example.zamerpro.model.Multiplicand
+import com.example.zamerpro.model.MaterialType
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt

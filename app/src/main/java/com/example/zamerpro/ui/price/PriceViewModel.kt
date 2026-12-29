@@ -1,5 +1,6 @@
 package com.example.zamerpro.ui.price
 
+import com.example.zamerpro.model.Multiplicand
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.model.House

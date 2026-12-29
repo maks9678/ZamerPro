@@ -1,5 +1,6 @@
 package com.example.zamerpro.ui.price
 
+import com.example.zamerpro.model.Multiplicand
 import android.app.Application
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -63,12 +64,6 @@ import com.example.zamerpro.ui.report.HouseReportIntent
 import com.example.zamerpro.ui.report.HouseReportViewModel
 
 const val PRICE_SCREEN_ROUTE = "priceScreen"
-
-enum class Multiplicand(val displayName: String) {
-    SQUARE("квадратура"),
-    METRE("метраж"),
-    CUSTOM("свое число")
-}
 
 @ExperimentalMaterial3Api
 @Composable

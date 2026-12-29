@@ -161,7 +161,9 @@ private fun MapLocationPicker(
         val cameraListener = CameraListener { _, cameraPosition, _: CameraUpdateReason, _ ->
             centerPoint = cameraPosition.target
         }
-        mapView.map.addCameraListener(cameraListener as WeakReference<CameraListener?>)
+        // Оборачиваем, а не приводим тип: `as WeakReference` падает с ClassCastException.
+        // Сильную ссылку на cameraListener держит onDispose.
+        mapView.map.addCameraListener(WeakReference<CameraListener?>(cameraListener))
 
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {

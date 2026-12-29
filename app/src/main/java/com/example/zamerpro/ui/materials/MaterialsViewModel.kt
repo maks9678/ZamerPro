@@ -1,5 +1,6 @@
 package com.example.zamerpro.ui.materials
 
+import com.example.zamerpro.model.MaterialType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.model.House
@@ -17,11 +18,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class MaterialType {
-    AREA,
-    METRE
-}
 
 enum class DialogMode { ADD, EDIT }
 

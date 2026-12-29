@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.zamerpro.ui.auth.AuthScreen
 import com.example.zamerpro.ui.housedetails.HouseDetailsScreen
 import com.example.zamerpro.ui.home.HOUSE_SCREEN_ROUTE
 import com.example.zamerpro.ui.houses.HousesListScreen
@@ -43,12 +44,19 @@ class MainActivity : ComponentActivity() {
                         composable(route = "houses_list") {
                             HousesListScreen(
                                 modifier = Modifier,
+                                onAccountClick = {
+                                    rootNavController.navigate("account") { launchSingleTop = true }
+                                },
                                 onNavigateToHouse = {houseId->
                                     rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId") {
                                         launchSingleTop = true
                                     }
                                 }
                             )
+                        }
+
+                        composable(route = "account") {
+                            AuthScreen(onBack = { rootNavController.navigateUp() })
                         }
 
                         // 2. Экран КОНКРЕТНОГО дома (который содержит вложенную навигацию)

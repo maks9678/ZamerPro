@@ -1,9 +1,17 @@
 package com.example.zamerpro.ui.overview
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -94,103 +103,144 @@ fun HouseOverviewScreen(
         pendingVideoUri = null
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("Описание", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Необязательное описание объекта") },
-            minLines = 3
-        )
-        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = { onUpdateDescription(description) }) {
-                Text("Сохранить описание")
-            }
-        }
+    var mediaToDelete by remember { mutableStateOf<HouseMedia?>(null) }
 
-        Text("Местоположение", style = MaterialTheme.typography.titleMedium)
-        Card {
-            Column(modifier = Modifier.padding(12.dp)) {
-                if (house?.hasLocation == true) {
-                    Text(
-                        String.format(
-                            Locale.US,
-                            "%.5f, %.5f",
-                            house.latitude,
-                            house.longitude
-                        )
-                    )
-                } else {
-                    Text("Местоположение не выбрано", color = MaterialTheme.colorScheme.outline)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onPickLocation) {
-                        Icon(Icons.Default.LocationOn, contentDescription = null)
-                        Spacer(modifier = Modifier.height(0.dp))
-                        Text("  Выбрать на карте")
+    // Один прокручиваемый контейнер на весь экран: шапка занимает всю ширину сетки.
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Описание", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Необязательное описание объекта") },
+                    minLines = 3
+                )
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { onUpdateDescription(description) }) {
+                        Text("Сохранить описание")
                     }
-                    if (house?.hasLocation == true) {
-                        OutlinedButton(onClick = onClearLocation) {
-                            Text("Очистить")
+                }
+
+                Text("Местоположение", style = MaterialTheme.typography.titleMedium)
+                Card {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        if (house?.hasLocation == true) {
+                            Text(
+                                String.format(
+                                    Locale.US,
+                                    "%.5f, %.5f",
+                                    house.latitude,
+                                    house.longitude
+                                )
+                            )
+                        } else {
+                            Text("Местоположение не выбрано", color = MaterialTheme.colorScheme.outline)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onPickLocation) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null)
+                                Spacer(modifier = Modifier.height(0.dp))
+                                Text("  Выбрать на карте")
+                            }
+                            if (house?.hasLocation == true) {
+                                OutlinedButton(onClick = onClearLocation) {
+                                    Text("Очистить")
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        Text("Фото и видео", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val uri = MediaCaptureFiles.newPhotoUri(context, houseId)
-                pendingPhotoUri = uri
-                takePicture.launch(uri)
-            }) {
-                Icon(Icons.Default.PhotoCamera, contentDescription = null)
-                Text("  Снять фото")
-            }
-            OutlinedButton(onClick = {
-                val uri = MediaCaptureFiles.newVideoUri(context, houseId)
-                pendingVideoUri = uri
-                captureVideo.launch(uri)
-            }) {
-                Icon(Icons.Default.Videocam, contentDescription = null)
-                Text("  Записать видео")
-            }
-        }
+                Text("Фото и видео", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val uri = MediaCaptureFiles.newPhotoUri(context, houseId)
+                        pendingPhotoUri = uri
+                        takePicture.launch(uri)
+                    }) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null)
+                        Text("  Снять фото")
+                    }
+                    OutlinedButton(onClick = {
+                        val uri = MediaCaptureFiles.newVideoUri(context, houseId)
+                        pendingVideoUri = uri
+                        captureVideo.launch(uri)
+                    }) {
+                        Icon(Icons.Default.Videocam, contentDescription = null)
+                        Text("  Записать видео")
+                    }
+                }
 
-        if (media.isEmpty()) {
-            Text(
-                "Пока нет фото или видео для этого объекта",
-                color = MaterialTheme.colorScheme.outline
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(media, key = { it.id }) { item ->
-                    MediaThumbnail(item = item, onDelete = { onDeleteMedia(item) })
+                if (media.isEmpty()) {
+                    Text(
+                        "Пока нет фото или видео для этого объекта",
+                        color = MaterialTheme.colorScheme.outline
+                    )
                 }
             }
         }
+        items(media, key = { it.id }) { item ->
+            MediaThumbnail(
+                item = item,
+                onOpen = { openMedia(context, item) },
+                onDelete = { mediaToDelete = item }
+            )
+        }
+    }
+
+    mediaToDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { mediaToDelete = null },
+            title = { Text("Удалить файл?") },
+            text = { Text("Файл будет удалён без возможности восстановления.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteMediaFile(context, item)
+                    onDeleteMedia(item)
+                    mediaToDelete = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { mediaToDelete = null }) { Text("Отмена") }
+            }
+        )
     }
 }
 
+/** Открывает фото или видео в системном приложении просмотра. */
+private fun openMedia(context: Context, item: HouseMedia) {
+    val mimeType = if (item.type == MediaType.PHOTO) "image/*" else "video/*"
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(Uri.parse(item.uri), mimeType)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Нет приложения для просмотра", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** Удаляет сам файл из хранилища приложения (запись в БД удаляется отдельно). */
+private fun deleteMediaFile(context: Context, item: HouseMedia) {
+    runCatching { context.contentResolver.delete(Uri.parse(item.uri), null, null) }
+}
+
 @Composable
-private fun MediaThumbnail(item: HouseMedia, onDelete: () -> Unit) {
+private fun MediaThumbnail(item: HouseMedia, onOpen: () -> Unit, onDelete: () -> Unit) {
     Box(
         modifier = Modifier
             .aspectRatio(1f)
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .clickable(onClick = onOpen)
     ) {
         if (item.type == MediaType.PHOTO) {
             AsyncImage(

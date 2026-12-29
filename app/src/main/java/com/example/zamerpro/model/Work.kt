@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
 import com.example.zamerpro.data.Converters
-import com.example.zamerpro.ui.price.Multiplicand
+import com.example.zamerpro.model.Multiplicand
 
 @TypeConverters(Converters::class)
 @Entity(tableName = "workList")

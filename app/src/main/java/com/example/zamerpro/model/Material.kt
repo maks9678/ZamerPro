@@ -2,7 +2,7 @@ package com.example.zamerpro.model
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.example.zamerpro.ui.materials.MaterialType
+import com.example.zamerpro.model.MaterialType
 
 @Entity(tableName = "material")
 data class Material(

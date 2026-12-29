@@ -39,6 +39,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.zamerpro.model.House
+import com.example.zamerpro.BuildConfig
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonDefaults
@@ -139,6 +141,7 @@ fun HousesListScreenWithDialogPreview() {
 fun HousesListScreen(
     modifier: Modifier = Modifier,
     onNavigateToHouse: (String) -> Unit,
+    onAccountClick: () -> Unit,
 
     ) {
     val application = LocalContext.current.applicationContext as Application
@@ -172,6 +175,7 @@ fun HousesListScreen(
         onDeleteHouse = viewModel::deleteHouse,
         onHouseClick = { house -> onNavigateToHouse(house.id) },
         onNewHouseCreate = { viewModel.onShowDialogChange(true) },
+        onAccountClick = onAccountClick,
     )
 }
 
@@ -188,12 +192,20 @@ fun HousesListScreenInternal(
     onDeleteHouse: (House) -> Unit,
     onHouseClick: (House) -> Unit,
     onNewHouseCreate: () -> Unit,
+    onAccountClick: () -> Unit = {},
 ) {
     Scaffold(
         modifier,
         topBar = {
             TopAppBar(
                 title = { Text("Объекты") },
+                actions = {
+                    if (BuildConfig.AUTH_BASE_URL.isNotBlank()) {
+                        IconButton(onClick = onAccountClick) {
+                            Icon(Icons.Default.AccountCircle, contentDescription = "Аккаунт")
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,

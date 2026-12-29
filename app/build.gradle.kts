@@ -55,6 +55,9 @@ if (localPropertiesFile.exists()) {
 }
 val mapKitApiKey: String = localProperties.getProperty("MAPKIT_API_KEY") ?: ""
 
+// Адрес сервера входа (см. server/README.md). В релизе без него кнопка аккаунта скрыта.
+val authBaseUrl: String? = localProperties.getProperty("AUTH_BASE_URL")
+
 android {
     namespace = "com.example.zamerpro"
     compileSdk = 36
@@ -83,7 +86,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "AUTH_BASE_URL", "\"${authBaseUrl ?: "http://10.0.2.2:8080"}\"")
+        }
         release {
+            buildConfigField("String", "AUTH_BASE_URL", "\"${authBaseUrl.orEmpty()}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

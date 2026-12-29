@@ -10,6 +10,10 @@ import com.example.zamerpro.data.MaterialsRepository
 import com.example.zamerpro.data.MaterialsRepositoryImpl
 import com.example.zamerpro.data.WorkRepository
 import com.example.zamerpro.data.WorkRepositoryImpl
+import com.example.zamerpro.data.auth.AuthApi
+import com.example.zamerpro.data.auth.HttpAuthApi
+import com.example.zamerpro.data.auth.PrefsSessionStore
+import com.example.zamerpro.data.auth.SessionStore
 import com.yandex.mapkit.MapKitFactory
 
 class ZamerProApplication : Application() {
@@ -30,6 +34,10 @@ class ZamerProApplication : Application() {
     val mediaRepository: HouseMediaRepository by lazy {
         HouseMediaRepositoryImpl(database.mediaDao())
     }
+
+    val authApi: AuthApi by lazy { HttpAuthApi(BuildConfig.AUTH_BASE_URL) }
+
+    val sessionStore: SessionStore by lazy { PrefsSessionStore(this) }
 
     override fun onCreate() {
         super.onCreate()

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.zamerpro.ZamerProApplication
+import com.example.zamerpro.ui.auth.AuthViewModel
 import com.example.zamerpro.ui.home.HouseViewModel
 
 import com.example.zamerpro.ui.houses.HousesListViewModel
@@ -23,6 +24,9 @@ class AppViewModelProvider(
         val app = application as ZamerProApplication
 
         return when {
+            modelClass.isAssignableFrom(AuthViewModel::class.java) -> {
+                AuthViewModel(api = app.authApi, store = app.sessionStore) as T
+            }
             modelClass.isAssignableFrom(HousesListViewModel::class.java) -> {
                 HousesListViewModel(houseRepository = app.houseRepository) as T
             }

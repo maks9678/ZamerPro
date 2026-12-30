@@ -9,6 +9,8 @@ fun interface SmsSender {
     fun send(phone: String, code: String)
 }
 
+data class User(val id: String, val phone: String)
+
 sealed interface CodeResult {
     data class Sent(val retryAfterSeconds: Long) : CodeResult
     data class TooSoon(val retryAfterSeconds: Long) : CodeResult
@@ -77,6 +79,12 @@ class AuthService(
 
     @Synchronized
     fun phoneFor(token: String): String? = sessions[hash(token)]
+
+    @Synchronized
+    fun userFor(token: String): User? {
+        val phone = sessions[hash(token)] ?: return null
+        return users[phone]?.let { User(it, phone) }
+    }
 
     @Synchronized
     fun logout(token: String) {

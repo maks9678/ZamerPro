@@ -13,6 +13,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import java.io.File
 
 // Поля nullable: Gson не проверяет, что они пришли в запросе
 data class CodeRequest(val phone: String?)
@@ -20,14 +21,15 @@ data class VerifyRequest(val phone: String?, val code: String?)
 
 fun main() {
     val auth = AuthService(sms = { phone, code -> println("DEV SMS $phone: код $code") })
+    val chat = ChatService(File(System.getenv("MEDIA_DIR") ?: "build/media"))
     embeddedServer(
         Netty,
         port = System.getenv("PORT")?.toIntOrNull() ?: 8080,
         host = System.getenv("HOST") ?: "127.0.0.1",
-    ) { module(auth) }.start(wait = true)
+    ) { module(auth, chat) }.start(wait = true)
 }
 
-fun Application.module(auth: AuthService) {
+fun Application.module(auth: AuthService, chat: ChatService) {
     install(ContentNegotiation) { gson() }
 
     routing {
@@ -64,14 +66,22 @@ fun Application.module(auth: AuthService) {
 
         delete("/me") {
             val token = call.bearerToken()
-            if (token != null && auth.deleteAccount(token)) call.respond(HttpStatusCode.NoContent)
-            else call.error(HttpStatusCode.Unauthorized, "Войдите заново")
+            val user = token?.let(auth::userFor)
+            if (user != null) {
+                chat.deleteUser(user)
+                auth.deleteAccount(token)
+                call.respond(HttpStatusCode.NoContent)
+            } else {
+                call.error(HttpStatusCode.Unauthorized, "Войдите заново")
+            }
         }
+
+        chatRoutes(auth, chat)
     }
 }
 
-private fun ApplicationCall.bearerToken(): String? =
+internal fun ApplicationCall.bearerToken(): String? =
     request.headers["Authorization"]?.removePrefix("Bearer ")
 
-private suspend fun ApplicationCall.error(status: HttpStatusCode, message: String) =
+internal suspend fun ApplicationCall.error(status: HttpStatusCode, message: String) =
     respond(status, mapOf("error" to message))

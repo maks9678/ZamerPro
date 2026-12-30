@@ -1,7 +1,7 @@
 package com.example.zamerpro.ui
 
 import com.example.zamerpro.data.auth.AuthApi
-import com.example.zamerpro.data.auth.AuthException
+import com.example.zamerpro.data.net.ApiException
 import com.example.zamerpro.data.auth.Session
 import com.example.zamerpro.data.auth.SessionStore
 import com.example.zamerpro.di.Result
@@ -30,7 +30,7 @@ class AuthViewModelTest {
 
         override suspend fun verify(phone: String, code: String) = verifyResult
         override suspend fun logout(token: String): Result<Unit> =
-            Result.Error(AuthException("Нет связи с сервером"))
+            Result.Error(ApiException("Нет связи с сервером"))
 
         override suspend fun deleteAccount(token: String) = deleteResult
     }
@@ -67,7 +67,7 @@ class AuthViewModelTest {
 
     @Test
     fun `wrong code keeps the user on the code step`() = runTest {
-        api.verifyResult = Result.Error(AuthException("Неверный код", 401))
+        api.verifyResult = Result.Error(ApiException("Неверный код", 401))
         val viewModel = enterCode()
 
         viewModel.confirmCode()
@@ -102,7 +102,7 @@ class AuthViewModelTest {
     @Test
     fun `failed account deletion keeps the session`() = runTest {
         store.session = Session("+79123456789", "token")
-        api.deleteResult = Result.Error(AuthException("Нет связи с сервером"))
+        api.deleteResult = Result.Error(ApiException("Нет связи с сервером"))
         val viewModel = AuthViewModel(api, store)
 
         viewModel.deleteAccount()

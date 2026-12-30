@@ -14,6 +14,9 @@ import com.example.zamerpro.data.auth.AuthApi
 import com.example.zamerpro.data.auth.HttpAuthApi
 import com.example.zamerpro.data.auth.PrefsSessionStore
 import com.example.zamerpro.data.auth.SessionStore
+import com.example.zamerpro.data.chat.ChatApi
+import com.example.zamerpro.data.chat.HttpChatApi
+import com.example.zamerpro.data.net.Http
 import com.yandex.mapkit.MapKitFactory
 
 class ZamerProApplication : Application() {
@@ -35,7 +38,11 @@ class ZamerProApplication : Application() {
         HouseMediaRepositoryImpl(database.mediaDao())
     }
 
-    val authApi: AuthApi by lazy { HttpAuthApi(BuildConfig.AUTH_BASE_URL) }
+    private val http by lazy { Http(BuildConfig.AUTH_BASE_URL) }
+
+    val authApi: AuthApi by lazy { HttpAuthApi(http) }
+
+    val chatApi: ChatApi by lazy { HttpChatApi(http) }
 
     val sessionStore: SessionStore by lazy { PrefsSessionStore(this) }
 

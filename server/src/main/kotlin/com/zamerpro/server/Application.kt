@@ -1,5 +1,7 @@
 package com.zamerpro.server
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.gson.gson
 import io.ktor.server.application.Application
@@ -20,8 +22,17 @@ data class CodeRequest(val phone: String?)
 data class VerifyRequest(val phone: String?, val code: String?)
 
 fun main() {
-    val auth = AuthService(sms = { phone, code -> println("DEV SMS $phone: код $code") })
-    val chat = ChatService(File(System.getenv("MEDIA_DIR") ?: "build/media"))
+    // Без DB_URL — встроенная H2 в файле, для разработки без установки PostgreSQL
+    val pool = HikariDataSource(HikariConfig().apply {
+        jdbcUrl = System.getenv("DB_URL")
+            ?: "jdbc:h2:file:./data/zamerpro;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE"
+        username = System.getenv("DB_USER") ?: "sa"
+        password = System.getenv("DB_PASSWORD") ?: ""
+        maximumPoolSize = 10
+    })
+    val db = Database(pool).apply { migrate() }
+    val auth = AuthService(db, sms = { phone, code -> println("DEV SMS $phone: код $code") })
+    val chat = ChatService(db, File(System.getenv("MEDIA_DIR") ?: "data/media"))
     embeddedServer(
         Netty,
         port = System.getenv("PORT")?.toIntOrNull() ?: 8080,

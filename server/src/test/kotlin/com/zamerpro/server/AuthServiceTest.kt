@@ -9,7 +9,8 @@ class AuthServiceTest {
     private val phone = "+79123456789"
     private var time = 0L
     private var sent = 0
-    private val auth = AuthService(sms = { _, _ -> sent++ }, now = { time }, newCode = { "123456" })
+    private val db = testDatabase()
+    private val auth = AuthService(db, sms = { _, _ -> sent++ }, now = { time }, newCode = { "123456" })
 
     private fun login(): String {
         auth.requestCode(phone)

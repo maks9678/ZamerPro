@@ -4,21 +4,31 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.concurrent.thread
 
 class ChatServiceTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val chat by lazy { ChatService(folder.root) }
+    private val db = testDatabase()
+    private val chat by lazy { ChatService(db, folder.root) }
     private val owner = User("owner", "+79000000001")
     private val worker = User("worker", "+79000000002")
     private val other = User("other", "+79000000003")
     private var nextClientId = 0
 
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1, 2, 3)
+
+    @Before
+    fun addUsers() = db.transaction {
+        listOf(owner, worker, other).forEach {
+            update("INSERT INTO users (id, phone) VALUES (?, ?)", it.id, it.phone)
+        }
+    }
 
     private fun siteWith(vararg users: User): String {
         val site = chat.createSite(owner, "Дом").id
@@ -100,6 +110,41 @@ class ChatServiceTest {
 
         assertEquals(first, second)
         assertEquals(1, chat.messages(owner, site, null).size)
+    }
+
+    @Test
+    fun `data survives a restart`() {
+        val site = siteWith(worker)
+        val photo = chat.upload(owner, site, MediaType.JPEG, jpeg.inputStream())
+        send(owner, site, null, "трещина", listOf(photo.id))
+
+        val restarted = ChatService(db, folder.root)
+
+        val message = restarted.messages(worker, site, null).single()
+        assertEquals("трещина", message.text)
+        assertEquals(listOf(photo), message.attachments)
+    }
+
+    @Test
+    fun `failed send leaves nothing behind`() {
+        val site = siteWith()
+
+        assertFails(ChatError.NOT_FOUND) { send(owner, site, null, "текст", listOf("нет такого")) }
+
+        assertTrue(chat.messages(owner, site, null).isEmpty())
+    }
+
+    @Test
+    fun `parallel sends keep every message once`() {
+        val site = siteWith(worker)
+        val threads = (1..20).map { index ->
+            thread { chat.send(if (index % 2 == 0) owner else worker, site, "p$index", null, "$index") }
+        }
+        threads.forEach { it.join() }
+
+        val seqs = chat.messages(owner, site, null).map { it.seq }
+        assertEquals(20, seqs.toSet().size)
+        assertEquals(seqs.sorted(), seqs)
     }
 
     @Test

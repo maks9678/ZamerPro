@@ -19,3 +19,4 @@ keystore.properties
 /keystore/
 /.kotlin
 /server/build
+/server/data

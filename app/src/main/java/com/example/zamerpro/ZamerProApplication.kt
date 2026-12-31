@@ -16,6 +16,8 @@ import com.example.zamerpro.data.auth.PrefsSessionStore
 import com.example.zamerpro.data.auth.SessionStore
 import com.example.zamerpro.data.chat.ChatApi
 import com.example.zamerpro.data.chat.HttpChatApi
+import com.example.zamerpro.data.chat.PrefsSiteLinkStore
+import com.example.zamerpro.data.chat.SiteLinkStore
 import com.example.zamerpro.data.net.Http
 import com.yandex.mapkit.MapKitFactory
 
@@ -45,6 +47,8 @@ class ZamerProApplication : Application() {
     val chatApi: ChatApi by lazy { HttpChatApi(http) }
 
     val sessionStore: SessionStore by lazy { PrefsSessionStore(this) }
+
+    val siteLinkStore: SiteLinkStore by lazy { PrefsSiteLinkStore(this) }
 
     override fun onCreate() {
         super.onCreate()

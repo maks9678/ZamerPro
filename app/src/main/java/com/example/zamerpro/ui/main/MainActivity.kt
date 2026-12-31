@@ -19,6 +19,8 @@ import com.example.zamerpro.ui.home.HOUSE_SCREEN_ROUTE
 import com.example.zamerpro.ui.houses.HousesListScreen
 import com.example.zamerpro.ui.room.ROOM_INPUT_ROUTE
 import com.example.zamerpro.ui.room.RoomInputScreen
+import com.example.zamerpro.ui.sites.SiteScreen
+import com.example.zamerpro.ui.sites.SitesScreen
 import com.example.zamerpro.ui.theme.ZamerProTheme
 const val MAIN_SCREEN_ROUTE = "main_screen"
 
@@ -47,6 +49,9 @@ class MainActivity : ComponentActivity() {
                                 onAccountClick = {
                                     rootNavController.navigate("account") { launchSingleTop = true }
                                 },
+                                onSitesClick = {
+                                    rootNavController.navigate("sites") { launchSingleTop = true }
+                                },
                                 onNavigateToHouse = {houseId->
                                     rootNavController.navigate("$HOUSE_SCREEN_ROUTE/$houseId") {
                                         launchSingleTop = true
@@ -57,6 +62,23 @@ class MainActivity : ComponentActivity() {
 
                         composable(route = "account") {
                             AuthScreen(onBack = { rootNavController.navigateUp() })
+                        }
+
+                        composable(route = "sites") {
+                            SitesScreen(
+                                onBack = { rootNavController.navigateUp() },
+                                onSignIn = { rootNavController.navigate("account") },
+                                onOpenSite = { rootNavController.navigate("site/$it") },
+                            )
+                        }
+
+                        composable(
+                            route = "site/{siteId}",
+                            arguments = listOf(navArgument("siteId") { type = NavType.StringType })
+                        ) { backStackEntry ->
+                            backStackEntry.arguments?.getString("siteId")?.let { siteId ->
+                                SiteScreen(siteId = siteId, onBack = { rootNavController.popBackStack() })
+                            }
                         }
 
                         // 2. Экран КОНКРЕТНОГО дома (который содержит вложенную навигацию)

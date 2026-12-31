@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.zamerpro.model.House
 import com.example.zamerpro.BuildConfig
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonDefaults
@@ -142,6 +143,7 @@ fun HousesListScreen(
     modifier: Modifier = Modifier,
     onNavigateToHouse: (String) -> Unit,
     onAccountClick: () -> Unit,
+    onSitesClick: () -> Unit,
 
     ) {
     val application = LocalContext.current.applicationContext as Application
@@ -176,6 +178,7 @@ fun HousesListScreen(
         onHouseClick = { house -> onNavigateToHouse(house.id) },
         onNewHouseCreate = { viewModel.onShowDialogChange(true) },
         onAccountClick = onAccountClick,
+        onSitesClick = onSitesClick,
     )
 }
 
@@ -193,6 +196,7 @@ fun HousesListScreenInternal(
     onHouseClick: (House) -> Unit,
     onNewHouseCreate: () -> Unit,
     onAccountClick: () -> Unit = {},
+    onSitesClick: () -> Unit = {},
 ) {
     Scaffold(
         modifier,
@@ -201,6 +205,9 @@ fun HousesListScreenInternal(
                 title = { Text("Объекты") },
                 actions = {
                     if (BuildConfig.AUTH_BASE_URL.isNotBlank()) {
+                        IconButton(onClick = onSitesClick) {
+                            Icon(Icons.Default.Forum, contentDescription = "Общие объекты")
+                        }
                         IconButton(onClick = onAccountClick) {
                             Icon(Icons.Default.AccountCircle, contentDescription = "Аккаунт")
                         }

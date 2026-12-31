@@ -42,6 +42,9 @@ class FakeChatApi : ChatApi {
     val invited = mutableListOf<String>()
     val history = mutableListOf<Message>()
     val clientIds = mutableListOf<String>()
+    var sendFailure: ApiException? = null
+    var sentAttachments = emptyList<String>()
+    var uploads = 0
 
     fun receive(senderId: String, text: String, recipientId: String? = null): Message =
         Message(history.size + 1L, senderId, recipientId, text, emptyList(), 0).also(history::add)
@@ -87,9 +90,16 @@ class FakeChatApi : ChatApi {
         attachmentIds: List<String>,
     ): Result<Message> {
         clientIds.add(clientId)
-        return reply { receive("me", text, recipientId) }
+        sendFailure?.let { return Result.Error(it) }
+        return reply {
+            sentAttachments = attachmentIds
+            receive("me", text, recipientId)
+        }
     }
     override suspend fun upload(token: String, siteId: String, file: OutgoingFile) =
-        reply { Attachment("file", "JPEG", file.size) }
+        reply {
+            uploads++
+            Attachment("file", "JPEG", file.size)
+        }
     override suspend fun download(token: String, siteId: String, fileId: String, target: File) = reply { }
 }

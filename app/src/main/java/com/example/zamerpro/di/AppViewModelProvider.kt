@@ -33,7 +33,7 @@ class AppViewModelProvider(
                 AuthViewModel(api = app.authApi, store = app.sessionStore) as T
             }
             modelClass.isAssignableFrom(ChatViewModel::class.java) -> {
-                ChatViewModel(requireSiteId(), peerId, app.chatApi, app.sessionStore) as T
+                ChatViewModel(requireSiteId(), peerId, app.chatApi, app.sessionStore, app.cacheDir) as T
             }
             modelClass.isAssignableFrom(SitesViewModel::class.java) -> {
                 SitesViewModel(app.chatApi, app.sessionStore, app.siteLinkStore) as T

@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="reports" path="reports/" />
     <external-files-path name="media" path="media/" />
+    <cache-path name="chat" path="chat/" />
 </paths>

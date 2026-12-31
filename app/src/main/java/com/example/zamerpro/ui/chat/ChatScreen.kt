@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -38,9 +39,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.zamerpro.data.chat.Attachment
 import com.example.zamerpro.data.chat.Message
 import com.example.zamerpro.di.AppViewModelProvider
 import kotlinx.coroutines.delay
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
@@ -49,7 +52,8 @@ private const val POLL_MS = 3_000L
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(siteId: String, peerId: String?, onBack: () -> Unit) {
-    val application = LocalContext.current.applicationContext as Application
+    val context = LocalContext.current
+    val application = context.applicationContext as Application
     val viewModel: ChatViewModel = viewModel(
         factory = AppViewModelProvider(application, siteId = siteId, peerId = peerId)
     )
@@ -109,6 +113,10 @@ fun ChatScreen(siteId: String, peerId: String?, onBack: () -> Unit) {
                         author = if (mine || peerId != null) null
                         else state.members[message.senderId]?.title ?: "Бывший участник",
                         mine = mine,
+                        files = state.files,
+                        loadingFiles = state.loadingFiles,
+                        onLoad = viewModel::load,
+                        onOpen = { openFile(context, it) },
                     )
                 }
                 if (state.hasOlder) {
@@ -122,7 +130,10 @@ fun ChatScreen(siteId: String, peerId: String?, onBack: () -> Unit) {
             state.error?.let {
                 Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
             }
+            PendingFiles(state.pending, enabled = !state.isSending, onRemove = viewModel::removePending)
+            if (state.isSending) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                AttachButton(onPicked = viewModel::attach)
                 OutlinedTextField(
                     value = state.draft,
                     onValueChange = viewModel::onDraftChange,
@@ -132,7 +143,8 @@ fun ChatScreen(siteId: String, peerId: String?, onBack: () -> Unit) {
                 )
                 IconButton(
                     onClick = viewModel::send,
-                    enabled = !state.isSending && state.draft.isNotBlank(),
+                    enabled = !state.isSending &&
+                        (state.draft.isNotBlank() || state.pending.isNotEmpty()),
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить")
                 }
@@ -142,7 +154,15 @@ fun ChatScreen(siteId: String, peerId: String?, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MessageBubble(message: Message, author: String?, mine: Boolean) {
+private fun MessageBubble(
+    message: Message,
+    author: String?,
+    mine: Boolean,
+    files: Map<String, File>,
+    loadingFiles: Set<String>,
+    onLoad: (Attachment) -> Unit,
+    onOpen: (File) -> Unit,
+) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
@@ -155,6 +175,15 @@ private fun MessageBubble(message: Message, author: String?, mine: Boolean) {
         ) {
             Column(Modifier.padding(12.dp)) {
                 author?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                message.attachments.forEach { attachment ->
+                    AttachmentView(
+                        attachment = attachment,
+                        file = files[attachment.id],
+                        isLoading = attachment.id in loadingFiles,
+                        onLoad = { onLoad(attachment) },
+                        onOpen = onOpen,
+                    )
+                }
                 if (message.text.isNotEmpty()) Text(message.text)
                 Text(
                     DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)

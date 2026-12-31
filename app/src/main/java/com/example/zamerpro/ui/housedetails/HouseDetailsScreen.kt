@@ -4,6 +4,15 @@ import com.example.zamerpro.di.AppViewModelProvider
 
 import android.app.Application
 import android.widget.Toast
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.zamerpro.BuildConfig
+import com.example.zamerpro.ZamerProApplication
+import com.example.zamerpro.ui.sites.SitesViewModel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -79,6 +88,9 @@ fun HouseDetailsScreen(
         key = "report_$houseId",
         factory = factory
     )
+    val sitesViewModel: SitesViewModel = viewModel(key = "share_$houseId", factory = factory)
+    val shareState by sitesViewModel.state.collectAsStateWithLifecycle()
+    var confirmShare by remember { mutableStateOf(false) }
     val uiState by houseViewModel.houseUiState.collectAsStateWithLifecycle()
     val houseWithRooms by houseViewModel.houseWithRooms.collectAsStateWithLifecycle()
     val media by houseViewModel.media.collectAsStateWithLifecycle()
@@ -93,6 +105,19 @@ fun HouseDetailsScreen(
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+    }
+
+    LaunchedEffect(shareState.openSiteId) {
+        shareState.openSiteId?.let {
+            sitesViewModel.onSiteOpened()
+            rootNavController.navigate("site/$it") { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(shareState.error) {
+        shareState.error?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            sitesViewModel.onErrorShown()
         }
     }
 
@@ -114,6 +139,26 @@ fun HouseDetailsScreen(
                 }
             }
         }
+    }
+
+    if (confirmShare) {
+        AlertDialog(
+            onDismissRequest = { confirmShare = false },
+            title = { Text("Участники объекта") },
+            text = {
+                Text(
+                    "Название объекта будет отправлено на сервер, чтобы приглашённые могли " +
+                        "переписываться. Комнаты и расчёты остаются на телефоне."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmShare = false
+                    currentHouse?.let { sitesViewModel.shareHouse(houseId, it.name) }
+                }) { Text("Продолжить") }
+            },
+            dismissButton = { TextButton(onClick = { confirmShare = false }) { Text("Отмена") } },
+        )
     }
 
     // Создаем НОВЫЙ NavController для вложенной навигации
@@ -138,6 +183,21 @@ fun HouseDetailsScreen(
                     }
                 },
                 actions = {
+                    if (BuildConfig.AUTH_BASE_URL.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                // Без входа сначала показываем экран с предложением войти
+                                if ((application as ZamerProApplication).sessionStore.load() == null) {
+                                    rootNavController.navigate("sites")
+                                } else {
+                                    confirmShare = true
+                                }
+                            },
+                            enabled = currentHouse != null && !shareState.isLoading,
+                        ) {
+                            Icon(Icons.Default.Group, contentDescription = "Участники")
+                        }
+                    }
                     IconButton(onClick = { reportViewModel.onIntent(HouseReportIntent.SharePdf) }) {
                         Icon(Icons.Default.Share, contentDescription = "Поделиться PDF")
                     }

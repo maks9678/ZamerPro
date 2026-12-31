@@ -9,6 +9,8 @@ fun interface SmsSender {
     fun send(phone: String, code: String)
 }
 
+data class User(val id: String, val phone: String)
+
 sealed interface CodeResult {
     data class Sent(val retryAfterSeconds: Long) : CodeResult
     data class TooSoon(val retryAfterSeconds: Long) : CodeResult
@@ -23,11 +25,13 @@ sealed interface VerifyResult {
 }
 
 /**
- * Одноразовые коды и сессии. Всё хранится в памяти.
+ * Одноразовые коды и сессии. Пользователи и сессии в базе, коды и лимиты SMS в памяти:
+ * они живут минуты, после перезапуска код просто запрашивают заново.
  * Код живёт 5 минут и даёт 5 попыток; повторный запрос — не чаще раза в минуту
  * и не больше 5 раз в час на номер.
  */
 class AuthService(
+    private val db: Database,
     private val sms: SmsSender,
     private val now: () -> Long = System::currentTimeMillis,
     private val newCode: () -> String = { "%06d".format(random.nextInt(1_000_000)) },
@@ -36,8 +40,6 @@ class AuthService(
 
     private val pending = HashMap<String, Pending>()
     private val sentAt = HashMap<String, List<Long>>()
-    private val users = HashMap<String, String>() // телефон -> id пользователя
-    private val sessions = HashMap<String, String>() // хэш токена -> телефон
 
     @Synchronized
     fun requestCode(phone: String): CodeResult {
@@ -68,26 +70,34 @@ class AuthService(
         if (entry.code != code) return VerifyResult.WrongCode
 
         pending.remove(phone)
-        users.getOrPut(phone) { UUID.randomUUID().toString() }
         val bytes = ByteArray(32).also(random::nextBytes)
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        sessions[hash(token)] = phone
+        db.transaction {
+            val userId = query("SELECT id FROM users WHERE phone = ?", phone) { it.getString(1) }
+                .firstOrNull()
+                ?: UUID.randomUUID().toString()
+                    .also { update("INSERT INTO users (id, phone) VALUES (?, ?)", it, phone) }
+            update("INSERT INTO sessions (token_hash, user_id) VALUES (?, ?)", hash(token), userId)
+        }
         return VerifyResult.Success(token, phone)
     }
 
-    @Synchronized
-    fun phoneFor(token: String): String? = sessions[hash(token)]
-
-    @Synchronized
-    fun logout(token: String) {
-        sessions.remove(hash(token))
+    fun userFor(token: String): User? = db.transaction {
+        query(
+            "SELECT u.id, u.phone FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+            hash(token),
+        ) { User(it.getString(1), it.getString(2)) }.firstOrNull()
     }
 
-    @Synchronized
+    fun phoneFor(token: String): String? = userFor(token)?.phone
+
+    fun logout(token: String) {
+        db.transaction { update("DELETE FROM sessions WHERE token_hash = ?", hash(token)) }
+    }
+
     fun deleteAccount(token: String): Boolean {
-        val phone = sessions[hash(token)] ?: return false
-        users.remove(phone)
-        sessions.values.removeAll { it == phone }
+        val user = userFor(token) ?: return false
+        db.transaction { update("DELETE FROM users WHERE id = ?", user.id) } // сессии уходят каскадом
         return true
     }
 

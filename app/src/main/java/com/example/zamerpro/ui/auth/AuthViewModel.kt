@@ -3,7 +3,7 @@ package com.example.zamerpro.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.zamerpro.data.auth.AuthApi
-import com.example.zamerpro.data.auth.AuthException
+import com.example.zamerpro.data.net.ApiException
 import com.example.zamerpro.data.auth.Session
 import com.example.zamerpro.data.auth.SessionStore
 import com.example.zamerpro.di.Result
@@ -92,7 +92,7 @@ class AuthViewModel(
                 is Result.Success -> signOutLocally()
                 is Result.Error ->
                     // 401: сессии на сервере уже нет, локальную держать незачем
-                    if ((result.throwable as? AuthException)?.status == 401) signOutLocally()
+                    if ((result.throwable as? ApiException)?.status == 401) signOutLocally()
                     else showError(result.throwable)
                 Result.Loading -> Unit
             }

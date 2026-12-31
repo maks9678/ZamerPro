@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.zamerpro.ZamerProApplication
 import com.example.zamerpro.ui.auth.AuthViewModel
+import com.example.zamerpro.ui.chat.ChatViewModel
 import com.example.zamerpro.ui.home.HouseViewModel
 
 import com.example.zamerpro.ui.houses.HousesListViewModel
@@ -12,11 +13,15 @@ import com.example.zamerpro.ui.materials.MaterialsViewModel
 import com.example.zamerpro.ui.price.PriceViewModel
 import com.example.zamerpro.ui.report.HouseReportViewModel
 import com.example.zamerpro.ui.room.RoomViewModel
+import com.example.zamerpro.ui.sites.SiteViewModel
+import com.example.zamerpro.ui.sites.SitesViewModel
 
 class AppViewModelProvider(
     private val application: Application,
     private val houseId: String? = null,
     private val roomId: Int? = null,
+    private val siteId: String? = null,
+    private val peerId: String? = null,
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -26,6 +31,15 @@ class AppViewModelProvider(
         return when {
             modelClass.isAssignableFrom(AuthViewModel::class.java) -> {
                 AuthViewModel(api = app.authApi, store = app.sessionStore) as T
+            }
+            modelClass.isAssignableFrom(ChatViewModel::class.java) -> {
+                ChatViewModel(requireSiteId(), peerId, app.chatApi, app.sessionStore, app.cacheDir) as T
+            }
+            modelClass.isAssignableFrom(SitesViewModel::class.java) -> {
+                SitesViewModel(app.chatApi, app.sessionStore, app.siteLinkStore) as T
+            }
+            modelClass.isAssignableFrom(SiteViewModel::class.java) -> {
+                SiteViewModel(requireSiteId(), app.chatApi, app.sessionStore) as T
             }
             modelClass.isAssignableFrom(HousesListViewModel::class.java) -> {
                 HousesListViewModel(houseRepository = app.houseRepository) as T
@@ -70,6 +84,9 @@ class AppViewModelProvider(
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }
+
+    private fun requireSiteId(): String =
+        siteId ?: throw IllegalArgumentException("siteId is required")
 
     private fun requireHouseId(): String {
         return houseId ?: throw IllegalArgumentException("houseId is required")

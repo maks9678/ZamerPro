@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.zamerpro.ui.auth.AuthScreen
+import com.example.zamerpro.ui.chat.ChatScreen
 import com.example.zamerpro.ui.housedetails.HouseDetailsScreen
 import com.example.zamerpro.ui.home.HOUSE_SCREEN_ROUTE
 import com.example.zamerpro.ui.houses.HousesListScreen
@@ -77,7 +78,33 @@ class MainActivity : ComponentActivity() {
                             arguments = listOf(navArgument("siteId") { type = NavType.StringType })
                         ) { backStackEntry ->
                             backStackEntry.arguments?.getString("siteId")?.let { siteId ->
-                                SiteScreen(siteId = siteId, onBack = { rootNavController.popBackStack() })
+                                SiteScreen(
+                                    siteId = siteId,
+                                    onBack = { rootNavController.popBackStack() },
+                                    onOpenChat = { peerId ->
+                                        val peer = peerId?.let { "?peer=$it" }.orEmpty()
+                                        rootNavController.navigate("chat/$siteId$peer")
+                                    },
+                                )
+                            }
+                        }
+
+                        composable(
+                            route = "chat/{siteId}?peer={peer}",
+                            arguments = listOf(
+                                navArgument("siteId") { type = NavType.StringType },
+                                navArgument("peer") {
+                                    type = NavType.StringType
+                                    nullable = true
+                                }
+                            )
+                        ) { backStackEntry ->
+                            backStackEntry.arguments?.getString("siteId")?.let { siteId ->
+                                ChatScreen(
+                                    siteId = siteId,
+                                    peerId = backStackEntry.arguments?.getString("peer"),
+                                    onBack = { rootNavController.popBackStack() },
+                                )
                             }
                         }
 

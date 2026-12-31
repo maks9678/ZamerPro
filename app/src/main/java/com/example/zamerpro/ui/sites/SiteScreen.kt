@@ -49,7 +49,7 @@ private class Confirmation(val title: String, val action: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SiteScreen(siteId: String, onBack: () -> Unit) {
+fun SiteScreen(siteId: String, onBack: () -> Unit, onOpenChat: (String?) -> Unit) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
     val viewModel: SiteViewModel =
@@ -88,6 +88,9 @@ fun SiteScreen(siteId: String, onBack: () -> Unit) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Button(onClick = { onOpenChat(null) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Общий чат")
+                    }
                     if (state.isOwner) {
                         OutlinedTextField(
                             value = phone,
@@ -120,6 +123,9 @@ fun SiteScreen(siteId: String, onBack: () -> Unit) {
                         if (member.name.isNotBlank()) {
                             Text(member.phone, style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                    if (member.userId != state.myUserId) {
+                        TextButton(onClick = { onOpenChat(member.userId) }) { Text("Написать") }
                     }
                     if (state.isOwner && member.userId != state.myUserId) {
                         TextButton(onClick = {

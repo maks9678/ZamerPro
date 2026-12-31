@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.zamerpro.ZamerProApplication
 import com.example.zamerpro.ui.auth.AuthViewModel
+import com.example.zamerpro.ui.chat.ChatViewModel
 import com.example.zamerpro.ui.home.HouseViewModel
 
 import com.example.zamerpro.ui.houses.HousesListViewModel
@@ -20,6 +21,7 @@ class AppViewModelProvider(
     private val houseId: String? = null,
     private val roomId: Int? = null,
     private val siteId: String? = null,
+    private val peerId: String? = null,
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -29,6 +31,9 @@ class AppViewModelProvider(
         return when {
             modelClass.isAssignableFrom(AuthViewModel::class.java) -> {
                 AuthViewModel(api = app.authApi, store = app.sessionStore) as T
+            }
+            modelClass.isAssignableFrom(ChatViewModel::class.java) -> {
+                ChatViewModel(requireSiteId(), peerId, app.chatApi, app.sessionStore) as T
             }
             modelClass.isAssignableFrom(SitesViewModel::class.java) -> {
                 SitesViewModel(app.chatApi, app.sessionStore, app.siteLinkStore) as T

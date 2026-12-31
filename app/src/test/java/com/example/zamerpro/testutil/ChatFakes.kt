@@ -40,6 +40,11 @@ class FakeChatApi : ChatApi {
     val sites = mutableListOf<Site>()
     val members = mutableListOf<Member>()
     val invited = mutableListOf<String>()
+    val history = mutableListOf<Message>()
+    val clientIds = mutableListOf<String>()
+
+    fun receive(senderId: String, text: String, recipientId: String? = null): Message =
+        Message(history.size + 1L, senderId, recipientId, text, emptyList(), 0).also(history::add)
 
     private fun <T> reply(block: () -> T): Result<T> =
         failure?.let { Result.Error(it) } ?: Result.Success(block())
@@ -70,7 +75,9 @@ class FakeChatApi : ChatApi {
         peerId: String?,
         after: Long?,
         before: Long?,
-    ): Result<List<Message>> = reply { emptyList() }
+    ): Result<List<Message>> = reply {
+        history.filter { (after == null || it.seq > after) && (before == null || it.seq < before) }
+    }
     override suspend fun send(
         token: String,
         siteId: String,
@@ -78,7 +85,10 @@ class FakeChatApi : ChatApi {
         recipientId: String?,
         text: String,
         attachmentIds: List<String>,
-    ): Result<Message> = reply { Message(1, "me", recipientId, text, emptyList(), 0) }
+    ): Result<Message> {
+        clientIds.add(clientId)
+        return reply { receive("me", text, recipientId) }
+    }
     override suspend fun upload(token: String, siteId: String, file: OutgoingFile) =
         reply { Attachment("file", "JPEG", file.size) }
     override suspend fun download(token: String, siteId: String, fileId: String, target: File) = reply { }
